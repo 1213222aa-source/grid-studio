@@ -216,7 +216,7 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
     <aside class="card">
       <div class="ai" id="ai">
         <div class="aih"><span class="spark">✦</span><b>עוזר AI</b><span class="small">כותבים מה רוצים, והוא בונה או משנה את הגריד לבד</span></div>
-        <textarea id="aiq" aria-label="מה לבנות" placeholder="למשל: גריד לסרטון טיפ צילום, פס צהוב למטה עם הכותרת 'ככה מצלמים בטלפון', הלוגו של הקורס למעלה וחתימה של R.E.L"></textarea>
+        <textarea id="aiq" aria-label="מה לבנות" placeholder="למשל: גריד לסרטון טיפ צילום, פס צהוב למטה עם הכותרת 'ככה מצלמים בטלפון', הלוגו שלי למעלה והשם שלי בפינה"></textarea>
         <div class="chips" id="aichips"></div>
         <div class="row"><button class="btn go" type="button" id="aiNew">✦ צור גריד חדש</button><button class="btn" type="button" id="aiEdit">שנה את הגריד הנוכחי</button></div>
         <p class="small" id="aiSay"></p>
@@ -239,7 +239,7 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
 
       <section class="pane" id="p-add" hidden>
         <div class="box"><h2>הלוגואים שלי</h2>
-          <p class="small">לחיצה מכניסה את הלוגו לגריד.</p>
+          <p class="small">מעלים את הלוגו שלכם, והוא נכנס אוטומטית לכל מקום שכתוב בו "הלוגו שלכם". לחיצה על לוגו בספרייה מוסיפה אותו שוב.</p>
           <div class="lib" id="lib"></div>
           <label class="file">העלאת לוגו נוסף (PNG שקוף עדיף)<input type="file" id="up" accept="image/*" multiple></label>
         </div>
@@ -321,10 +321,10 @@ const PAL=[
 const SHAPES=[['corners','עינית מצלמה'],['rect','מלבן'],['ellipse','עיגול / אליפסה'],['diag','אלכסון'],['waveTop','גל למעלה'],['waveBottom','גל למטה'],['burst','מדבקת כוכב'],['arch','קשת']];
 const LSTY=[['bar','פס עם הדגשה'],['pill','גלולות'],['line','קו דק'],['stack','מדורג'],['card','כרטיס']];
 const NAMES={shape:'צורה',text:'טקסט',image:'לוגו',hole:'חלון וידאו',lower:'כותרת דובר'};
-const LOGO='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" fill="#1e2a78"/><circle cx="100" cy="100" r="80" fill="none" stroke="#f7a71b" stroke-width="8"/><text x="100" y="118" font-family="Arial" font-weight="700" font-size="52" fill="#fff" text-anchor="middle">לוגו</text></svg>');
-const LIB0=[{k:'rel',src:'assets/rel-mark.png'},{k:'relW',src:'assets/rel-mark-white.png'},{k:'relD',src:'assets/rel-mark-dark.png'},{k:'relFull',src:'assets/rel-full.png'},{k:'story',src:'assets/story-logo.png'}];
-const KEY='grid-studio-v3', SKEY='grid-studio-saves';
-const BRAND0={...PAL[0][1],font:'Fredoka',handle:'אריאל נוימן הפקות · 053-2704698',sig:'R.E.L אריאל נוימן הפקות',title:'לא רק סטורי\nסדנת צילום ועריכת וידאו'};
+const LOGO='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><rect x="6" y="6" width="388" height="188" rx="28" fill="rgba(0,0,0,.45)" stroke="#ffffff" stroke-width="6" stroke-dasharray="22 14"/><text x="200" y="98" font-family="Arial" font-weight="700" font-size="54" fill="#ffffff" text-anchor="middle">הלוגו שלכם</text><text x="200" y="148" font-family="Arial" font-size="28" fill="#ffffff" fill-opacity=".75" text-anchor="middle">מעלים בלשונית הוספה</text></svg>');
+const LIB0=[];
+const KEY='grid-studio-v4', SKEY='grid-studio-saves';
+const BRAND0={...PAL[0][1],font:'Fredoka',handle:'@השם_שלכם',sig:'השם שלכם',title:'טיפ צילום מהיר\nבטלפון'};
 let st, sel=null, dl=null, drag=null, guides=[], undo=[], redo=[], lastPush=0, tab='tpl';
 const imgs={};
 const cv=$('cv'), ctx=cv.getContext('2d'), vid=$('vid');
@@ -333,7 +333,7 @@ const lum=h=>{const n=parseInt(String(h).slice(1),16);if(isNaN(n))return 0;const
 const on=k=>lum(st.brand[k])>.35?st.brand.ink:st.brand.light;
 const col=v=>!v?null:v==='$on1'?on('c1'):v==='$on2'?on('c2'):v==='$on3'?on('c3'):v[0]==='$'?st.brand[v.slice(1)]||'#000':v;
 const libSrc=k=>(st.lib.find(l=>l.k===k)||st.lib[0]||{src:LOGO}).src;
-const autoSrc=L=>!L.auto?L.src:L.auto==='bg'?libSrc(lum(col(L.on||'$c1'))>.35?'relD':'rel'):L.src;
+const autoSrc=L=>L.src||LOGO;
 const img=src=>{if(!imgs[src]){const i=new Image();i.onload=()=>{req();thumbs()};i.src=src;imgs[src]=i}return imgs[src]};
 const dims=()=>FMT[st.fmt];
 const U=(W,H)=>Math.min(W,H)/1080;
@@ -347,8 +347,9 @@ function TPL(W,H,B,lib){
   const S=(box,fill,p={})=>mk('shape',box,{shape:'rect',fill,radius:0,stroke:null,sw:0,...p});
   const ls=k=>(lib.find(l=>l.k===k)||lib[0]||{src:LOGO}).src;
   // logo over video (brand yellow) or on the main colour (auto dark/yellow)
-  const Lg=(x,y,w,onBg)=>mk('image',[x,y,w,w*.5],onBg?{src:ls('rel'),auto:'bg',on:'$c1',name:'לוגו R.E.L'}:{src:ls('rel'),name:'לוגו R.E.L'});
-  const St=(x,y,w)=>mk('image',[x,y,w,w*.54],{src:ls('story'),name:'לוגו לא רק סטורי'});
+  const lg0=(lib[0]||{src:LOGO}).src;
+  const Lg=(x,y,w)=>mk('image',[x,y,w,w*.5],{src:lg0,name:'לוגו'});
+  const St=Lg;
   const sig=onBg=>Lg(40*u,H-128*u,170*u,onBg);
   const full=c=>S([0,0,W,H],c,{name:'רקע',locked:true});
   const hole=(b,r=48,p={})=>mk('hole',b,{radius:r,stroke:null,sw:0,...p});
@@ -357,7 +358,7 @@ function TPL(W,H,B,lib){
   const corners=(i=50)=>S([i*u,i*u,W-2*i*u,H-2*i*u],null,{shape:'corners',stroke:'$c1',sw:12,name:'עינית'});
   return [
   ['עינית מצלמה',()=>[corners(),...rec(100*u,250*u),St(W-430*u,60*u,370*u),T(B.handle,[0,H-150*u,W],{font:'Heebo',size:34,color:'#ffffff',align:'center',shadow:true,pad:0,name:'הנדל'}),sig()]],
-  ['שער לא רק סטורי',()=>[full('$c2'),hole([70*u,600*u,W-140*u,H-1000*u],48,{stroke:'$c1',sw:8}),St(W/2-370*u,70*u,740*u),Lg(W/2-150*u,H-360*u,300*u,false),T(B.handle,[0,H-170*u,W],{font:'Heebo',size:34,color:'$c1',align:'center',pad:0,name:'הנדל'})]],
+  ['שער',()=>[full('$c2'),hole([70*u,600*u,W-140*u,H-1000*u],48,{stroke:'$c1',sw:8}),St(W/2-370*u,70*u,740*u),Lg(W/2-150*u,H-360*u,300*u,false),T(B.handle,[0,H-170*u,W],{font:'Heebo',size:34,color:'$c1',align:'center',pad:0,name:'הנדל'})]],
   ['פס תחתון',()=>[S([0,H-376*u,W,16*u],'$c2',{name:'פס דק'}),S([0,H-360*u,W,360*u],'$c1',{name:'פס תחתון'}),T(B.title,[60*u,H-330*u,W-120*u],{size:92}),Lg(W-300*u,50*u,240*u),sig(true)]],
   ['גלים',()=>[S([0,0,W,170*u],'$c2',{shape:'waveBottom',name:'גל עליון'}),S([0,H-340*u,W,340*u],'$c1',{shape:'waveTop',name:'גל תחתון'}),T(B.title,[60*u,H-270*u,W-120*u],{size:80}),Lg(W-280*u,26*u,220*u),sig(true)]],
   ['כותרת עליונה',()=>[S([0,0,W,340*u],'$c1',{name:'פס עליון'}),S([0,340*u,W,16*u],'$c3',{name:'פס דק'}),T(B.title,[300*u,70*u,W-360*u],{size:78}),Lg(50*u,110*u,220*u,true),S([0,H-100*u,W,100*u],'$c1',{name:'פס תחתון'}),T(B.handle,[0,H-80*u,W],{size:34,align:'center',font:'Heebo',name:'הנדל',pad:10})]],
@@ -553,7 +554,7 @@ $('lowers').innerHTML=LSTY.map(([v,n])=>`<button class="btn" type="button" data-
 $('lowers').onclick=e=>{const b=e.target.closest('button');if(!b)return;add({...base('lower',.06,.62,.85,.1),nameT:'ישראל ישראלי',role:'מנהל תוכן ודיגיטל',style:b.dataset.v,font:st.brand.font,size:76,c1:'$c1',ink1:'$light',c2:'$light',ink2:'$ink',c3:'$c3',name:'כותרת דובר'})};
 function add(L){push(true);st.layers.push(L);sel=L.id;all();setTab('edit')}
 $('lib').onclick=e=>{const b=e.target.closest('button');if(!b)return;add({...base('image',.3,.06,.4,.1),src:st.lib[b.dataset.i].src,name:/story/.test(st.lib[b.dataset.i].k||'')?'לוגו לא רק סטורי':'לוגו'})};
-$('up').addEventListener('change',e=>{[...e.target.files].forEach(f=>{const r=new FileReader();r.onload=()=>{st.lib.push({k:'up'+(st.lib.length),src:r.result});save();ui();thumbs();msg('הלוגו נוסף לספרייה. לחצו עליו כדי להכניס לגריד.')};r.readAsDataURL(f)});e.target.value=''});
+$('up').addEventListener('change',e=>{[...e.target.files].forEach(f=>{const r=new FileReader();r.onload=()=>{const first=!st.lib.length;st.lib.push({k:'up'+(st.lib.length),src:r.result});if(first){push(true);st.layers.forEach(L=>{if(L.type==='image'&&L.src===LOGO)L.src=r.result});all()}save();ui();thumbs();msg('הלוגו נוסף לספרייה. לחצו עליו כדי להכניס לגריד.')};r.readAsDataURL(f)});e.target.value=''});
 
 /* properties */
 const COMMON=[['op','שקיפות','num',[.1,1,.05]],['rot','סיבוב','num',[-180,180,1]]];
@@ -733,18 +734,18 @@ $('jimp').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f
 
 /* ---------- AI ---------- */
 let sampleNS=null;window.claude?.use?.('sample').then(s=>{sampleNS=s},()=>{});
-const CHIPS=['גריד לטיפ צילום עם פס צהוב למטה','כותרת דובר לראיון, שם: הרב יוסי כהן, ר"מ בישיבה','מסך מפוצל לפני / אחרי עם הלוגו באמצע','עינית מצלמה עם לוגו הקורס וכיתוב "פרק 3: תאורה"','תגדיל את הכותרת ותוסיף מדבקה אדומה "חדש!"','תהפוך את הכל לשחור-לבן עם נגיעות צהוב'];
+const CHIPS=['גריד לטיפ צילום עם פס צהוב למטה','כותרת דובר לראיון: שם ותפקיד','מסך מפוצל לפני / אחרי עם הלוגו באמצע','עינית מצלמה עם הכיתוב "פרק 3: תאורה"','תגדיל את הכותרת ותוסיף מדבקה אדומה "חדש!"','תהפוך את הכל לשחור-לבן עם נגיעות צהוב'];
 $('aichips').innerHTML=CHIPS.map(c=>`<button type="button">${esc(c)}</button>`).join('');
 $('aichips').onclick=e=>{const b=e.target.closest('button');if(b){$('aiq').value=b.textContent;$('aiq').focus()}};
 const COLRE=/^(\$(c1|c2|c3|ink|light|on1|on2|on3)|#[0-9a-fA-F]{6})$/;
 const okc=(v,d=null)=>typeof v==='string'&&COLRE.test(v)?v:d;
-const LOGODESC={rel:'R.E.L logo in brand yellow, aspect h=0.5*w (for dark backgrounds / over video)',relD:'R.E.L logo in black (for light/yellow backgrounds)',relW:'R.E.L logo in white',relFull:'R.E.L logo with "אריאל נוימן הפקות" and phone number, h=0.7*w',story:'"לא רק סטורי" course logo, colourful illustrated, h=0.54*w (best over video or dark backgrounds)'};
-function keyOf(src){const l=st.lib.find(x=>x.src===src);return l?(l.k||'rel'):'rel'}
+const LOGODESC={};
+function keyOf(src){const l=st.lib.find(x=>x.src===src);return l?l.k:'placeholder'}
 function toPx(L,W,H){const o={type:L.type,name:L.name,x:Math.round(L.x*W),y:Math.round(L.y*H),w:Math.round(L.w*W),h:Math.round(L.h*H)};
   if(L.rot)o.rot=L.rot;if(L.op!=null&&L.op!==1)o.op=L.op;if(L.locked)o.locked=true;if(L.hidden)o.hidden=true;
   const keys={shape:['shape','fill','radius','stroke','sw'],text:['text','font','size','color','align','bg','bgMode','pad','radius','stroke','sw','shadow','lh'],hole:['radius','stroke','sw'],lower:['nameT','role','style','font','size','c1','ink1','c2','ink2','c3'],image:[]}[L.type]||[];
   keys.forEach(k=>{if(L[k]!=null&&L[k]!==false)o[k]=L[k]});
-  if(L.type==='image'){o.logo=L.auto?'rel':keyOf(L.src);if(L.auto)o.auto=true}
+  if(L.type==='image'){o.logo=keyOf(L.src)}
   if(L.type==='text')delete o.h;return o}
 function fromPx(o,W,H){
   const T=['shape','text','image','hole','lower'];if(!o||!T.includes(o.type))return null;
@@ -752,26 +753,26 @@ function fromPx(o,W,H){
   const L={id:uid(),type:o.type,name:String(o.name||NAMES[o.type]).slice(0,40),x:n(o.x,0)/W,y:n(o.y,0)/H,w:Math.max(10,n(o.w,300))/W,h:Math.max(10,n(o.h,120))/H,rot:n(o.rot,0),op:Math.min(1,Math.max(.05,n(o.op,1))),hidden:!!o.hidden,locked:!!o.locked};
   if(o.type==='shape')Object.assign(L,{shape:SHAPES.some(s=>s[0]===o.shape)?o.shape:'rect',fill:okc(o.fill),radius:n(o.radius,0),stroke:okc(o.stroke),sw:n(o.sw,o.shape==='corners'?12:0)}),o.shape==='corners'&&!L.stroke&&(L.stroke=L.fill||'$c1');
   if(o.type==='text')Object.assign(L,{text:String(o.text??'טקסט').slice(0,300),font:FONTS.some(f=>f[0]===o.font)?o.font:st.brand.font,size:Math.min(300,Math.max(12,n(o.size,80))),color:okc(o.color,'$on1'),align:['right','center','left'].includes(o.align)?o.align:'right',bg:okc(o.bg),bgMode:o.bgMode==='lines'?'lines':'box',pad:n(o.pad,o.bg?18:0),radius:n(o.radius,16),stroke:okc(o.stroke),sw:n(o.sw,0),shadow:!!o.shadow,lh:Math.min(2,Math.max(.8,n(o.lh,1.08)))});
-  if(o.type==='image'){const k=String(o.logo||'rel');L.src=(st.lib.find(l=>l.k===k)||st.lib[0]).src;if(o.auto){L.auto='bg';L.on='$c1'}}
+  if(o.type==='image'){const k=String(o.logo||'');L.src=(st.lib.find(l=>l.k===k)||st.lib[0]||{src:LOGO}).src;if(o.auto){L.auto='bg';L.on='$c1'}}
   if(o.type==='hole')Object.assign(L,{radius:n(o.radius,40),stroke:okc(o.stroke),sw:n(o.sw,0)});
   if(o.type==='lower')Object.assign(L,{nameT:String(o.nameT||'שם הדובר').slice(0,60),role:String(o.role||'').slice(0,80),style:LSTY.some(s=>s[0]===o.style)?o.style:'bar',font:FONTS.some(f=>f[0]===o.font)?o.font:st.brand.font,size:Math.min(160,Math.max(30,n(o.size,76))),c1:okc(o.c1,'$c1'),ink1:okc(o.ink1,'$on1'),c2:okc(o.c2,'$light'),ink2:okc(o.ink2,'$ink'),c3:okc(o.c3,'$c3')});
   return L}
 function aiSystem(W,H){const B=st.brand;
-  return `You are a senior motion/social designer. You design branded overlay frames ("grids") that sit on top of short vertical videos (Reels/TikTok/Shorts) for a Hebrew-speaking video producer, R.E.L אריאל נוימן הפקות, and his course "לא רק סטורי".
+  return `You are a senior motion/social designer. You design branded overlay frames ("grids") that sit on top of short vertical videos (Reels/TikTok/Shorts) for participants of a Hebrew social-media video course. Each participant brands the grid with their own name and logo.
 Canvas: ${W}x${H}px (format ${st.fmt}). The video plays UNDER the grid, so most of the middle must stay empty (transparent). Never cover the whole canvas with an opaque layer unless you cut one or more "hole" layers (video windows) in it.
 ${st.fmt==='9:16'?'Instagram safe zones: top 0-220px and bottom '+(H-420)+'-'+H+'px are covered by app UI; the right 150px from y=860 down has buttons. Keep titles/important text out of them; small logos, signature and decorative bands may touch them.':''}
 Layers are drawn in array order (first = bottom). All numbers are pixels on this canvas. Text is Hebrew, right-to-left.
 Layer types (only these fields):
 - shape: {type:"shape",name,x,y,w,h,rot?,shape:"rect"|"ellipse"|"diag"|"waveTop"|"waveBottom"|"burst"|"arch"|"corners",fill,radius?,stroke?,sw?}  (diag = band with slanted top edge, waveTop = band with wavy top edge for the bottom of the frame, waveBottom = wavy bottom edge for the top of the frame, burst = starburst sticker, corners = camera-viewfinder corner brackets drawn with stroke+sw, arch = arch outline)
 - text: {type:"text",name,x,y,w,text,font,size,color,align:"right"|"center"|"left",bg?,bgMode?:"box"|"lines",pad?,radius?,stroke?,sw?,shadow?,lh?,rot?}  (y is the top; height is automatic; "\\n" breaks lines; bg+bgMode "lines" = highlighter behind each line; size 70-110 titles, 40-60 text, 28-40 small)
-- image: {type:"image",name,x,y,w,logo,auto?}  (height follows the logo's aspect; auto:true picks black or yellow R.E.L automatically for the main brand colour behind it)
+- image: {type:"image",name,x,y,w,logo}  (height follows the logo's aspect)
 - hole: {type:"hole",x,y,w,h,radius,stroke?,sw?}  (cuts a transparent video window through everything drawn before it)
 - lower: {type:"lower",x,y,w,nameT,role,style:"bar"|"pill"|"line"|"stack"|"card",font,size,c1,ink1,c2,ink2,c3}  (speaker lower-third: name + role)
 Colours: use brand tokens "$c1" (main, now ${B.c1}), "$c2" (second, ${B.c2}), "$c3" (accent, ${B.c3}), "$ink" (${B.ink}), "$light" (${B.light}), "$on1"/"$on2"/"$on3" (automatic readable text colour on c1/c2/c3), or "#rrggbb". Prefer tokens so the user's palette keeps working.
 Fonts: ${FONTS.map(f=>f[0]).join(', ')}. Brand title font: ${B.font}. Heebo is good for small text.
-Logos available (logo field): ${st.lib.map(l=>`${l.k||'rel'} = ${LOGODESC[l.k]||'logo uploaded by the user'}`).join('; ')}.
+Logos available (logo field): ${st.lib.length?st.lib.map(l=>`${l.k} = logo uploaded by the user`).join('; '):'none uploaded yet: use logo "placeholder" (a dashed box saying your logo, aspect h=0.5*w) where a logo belongs'}.
 Brand texts: handle/phone "${B.handle}", default title "${B.title.replace(/\n/g,' / ')}".
-Design well: one clear idea, strong shapes, generous consistent margins (50-60px), real hierarchy, high contrast text (use $on1 on $c1 etc.), a small R.E.L signature logo (w 150-200) in a bottom corner unless asked otherwise. Use the user's own words for text; do not invent facts.
+Design well: one clear idea, strong shapes, generous consistent margins (50-60px), real hierarchy, high contrast text (use $on1 on $c1 etc.), a logo (w 150-240) in a corner unless asked otherwise. Use the user's own words for text; do not invent facts.
 You may also change the palette by returning "brand": {"c1":"#..","c2":"#..","c3":"#..","ink":"#..","light":"#.."} (only when the user asks for colours).
 Reply with ONLY one JSON object, no markdown: {"say":"one short Hebrew sentence on what you did","brand":{...optional},"layers":[...the complete list of layers...]}`}
 async function aiRun(mode){
