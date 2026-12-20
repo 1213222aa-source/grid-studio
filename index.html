@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>מחולל גרידים לסרטונים</title>
-<meta name="claude:search" content="סטודיו בעברית לעיצוב גרידים (מסגרות ממותגות) לסרטוני רילס, טיקטוק ושורטס, בעיצוב שחור-צהוב עם לוגו R.E.L ולוגו לא רק סטורי: 16 תבניות, עורך שכבות עם גרירה, שינוי גודל וסיבוב, כותרות דובר, עינית מצלמה, חלונות וידאו ומסך מפוצל. ערכת מותג אחת צובעת הכל; ייצוא PNG שקוף או ירוק כרומה, כל הפורמטים ב-ZIP, וסרטון מוכן עם הגריד. דומה לעורך קנבה קטן לשכבות וידאו.">
+<meta name="claude:search" content="כולל עוזר AI שבונה ומשנה גריד מתיאור בטקסט. סטודיו בעברית לעיצוב גרידים (מסגרות ממותגות) לסרטוני רילס, טיקטוק ושורטס, בעיצוב שחור-צהוב עם לוגו R.E.L ולוגו לא רק סטורי: 16 תבניות, עורך שכבות עם גרירה, שינוי גודל וסיבוב, כותרות דובר, עינית מצלמה, חלונות וידאו ומסך מפוצל. ערכת מותג אחת צובעת הכל; ייצוא PNG שקוף או ירוק כרומה, כל הפורמטים ב-ZIP, וסרטון מוכן עם הגריד. דומה לעורך קנבה קטן לשכבות וידאו.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800;900&family=Secular+One&family=Suez+One&family=Rubik:wght@700;900&family=Assistant:wght@800&family=Karantina:wght@700&family=Amatic+SC:wght@700&family=Varela+Round&family=Fredoka:wght@700&family=Frank+Ruhl+Libre:wght@900&family=Bellefair&family=Miriam+Libre:wght@700&display=swap">
 <style>
@@ -144,6 +144,20 @@ input[type=range]{width:100%;accent-color:var(--y);min-height:30px}
 #msg{position:fixed;top:22px;left:50%;transform:translate(-50%,-16px) scale(.96);z-index:85;opacity:0;pointer-events:none;background:rgba(12,12,12,.85);backdrop-filter:blur(16px) saturate(1.5);border:1px solid rgba(248,194,61,.25);color:#fff;font-weight:700;padding:10px 22px;border-radius:999px;font-size:15px;transition:opacity .25s,transform .45s var(--spring);display:flex;gap:10px;align-items:center;margin:0;max-width:92vw}
 #msg::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--y);box-shadow:0 0 14px var(--y);flex:none}
 #msg.on{opacity:1;transform:translate(-50%,0) scale(1)}
+/* AI */
+.ai{position:relative;border-radius:20px;padding:16px;margin-bottom:14px;display:grid;gap:10px;background:linear-gradient(180deg,rgba(248,194,61,.12),rgba(248,194,61,.03));border:1px solid rgba(248,194,61,.35);box-shadow:0 10px 40px rgba(248,194,61,.08)}
+.aih{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.aih b{font-size:17px;font-weight:900}
+.spark{width:30px;height:30px;border-radius:10px;background:var(--y);color:#111;display:grid;place-items:center;font-weight:900;box-shadow:0 6px 20px rgba(248,194,61,.4)}
+.ai textarea{min-height:76px;background:rgba(0,0,0,.55)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:#cfcab9;font:600 12.5px Heebo,sans-serif;cursor:pointer}
+.chips button:hover{border-color:rgba(248,194,61,.5);color:#fff}
+.ai .row .btn{flex:1}
+.ai.busy .spark{animation:spin 1.1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#aiSay{color:#e9e4d4;min-height:0}
+#aiSay:empty{display:none}
 footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13px;padding:0 16px 30px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -200,6 +214,13 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
     </section>
 
     <aside class="card">
+      <div class="ai" id="ai">
+        <div class="aih"><span class="spark">✦</span><b>עוזר AI</b><span class="small">כותבים מה רוצים, והוא בונה או משנה את הגריד לבד</span></div>
+        <textarea id="aiq" aria-label="מה לבנות" placeholder="למשל: גריד לסרטון טיפ צילום, פס צהוב למטה עם הכותרת 'ככה מצלמים בטלפון', הלוגו של הקורס למעלה וחתימה של R.E.L"></textarea>
+        <div class="chips" id="aichips"></div>
+        <div class="row"><button class="btn go" type="button" id="aiNew">✦ צור גריד חדש</button><button class="btn" type="button" id="aiEdit">שנה את הגריד הנוכחי</button></div>
+        <p class="small" id="aiSay"></p>
+      </div>
       <nav class="tabs seg" role="tablist" id="tabs">
         <button role="tab" data-t="tpl">תבניות</button>
         <button role="tab" data-t="add">הוספה</button>
@@ -532,7 +553,7 @@ $('lowers').innerHTML=LSTY.map(([v,n])=>`<button class="btn" type="button" data-
 $('lowers').onclick=e=>{const b=e.target.closest('button');if(!b)return;add({...base('lower',.06,.62,.85,.1),nameT:'ישראל ישראלי',role:'מנהל תוכן ודיגיטל',style:b.dataset.v,font:st.brand.font,size:76,c1:'$c1',ink1:'$light',c2:'$light',ink2:'$ink',c3:'$c3',name:'כותרת דובר'})};
 function add(L){push(true);st.layers.push(L);sel=L.id;all();setTab('edit')}
 $('lib').onclick=e=>{const b=e.target.closest('button');if(!b)return;add({...base('image',.3,.06,.4,.1),src:st.lib[b.dataset.i].src,name:/story/.test(st.lib[b.dataset.i].k||'')?'לוגו לא רק סטורי':'לוגו'})};
-$('up').addEventListener('change',e=>{[...e.target.files].forEach(f=>{const r=new FileReader();r.onload=()=>{st.lib.push({src:r.result});save();ui();thumbs();msg('הלוגו נוסף לספרייה. לחצו עליו כדי להכניס לגריד.')};r.readAsDataURL(f)});e.target.value=''});
+$('up').addEventListener('change',e=>{[...e.target.files].forEach(f=>{const r=new FileReader();r.onload=()=>{st.lib.push({k:'up'+(st.lib.length),src:r.result});save();ui();thumbs();msg('הלוגו נוסף לספרייה. לחצו עליו כדי להכניס לגריד.')};r.readAsDataURL(f)});e.target.value=''});
 
 /* properties */
 const COMMON=[['op','שקיפות','num',[.1,1,.05]],['rot','סיבוב','num',[-180,180,1]]];
@@ -708,6 +729,71 @@ $('saves').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=g
   if(b.dataset.d){s.splice(b.dataset.d,1);localStorage.setItem(SKEY,JSON.stringify(s));savesUI()}};
 $('jexp').onclick=()=>give(new Blob([JSON.stringify({...st,_v:2},(k,v)=>k[0]==='_'&&k!=='_v'?undefined:v)],{type:'application/json'}),'grid-project.json');
 $('jimp').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);if(!Array.isArray(o.layers))throw 0;push(true);st={...st,...o};sel=null;all();msg('הפרויקט נטען.')}catch(err){msg('הקובץ לא נראה כמו פרויקט גריד.')}});e.target.value=''});
+
+
+/* ---------- AI ---------- */
+let sampleNS=null;window.claude?.use?.('sample').then(s=>{sampleNS=s},()=>{});
+const CHIPS=['גריד לטיפ צילום עם פס צהוב למטה','כותרת דובר לראיון, שם: הרב יוסי כהן, ר"מ בישיבה','מסך מפוצל לפני / אחרי עם הלוגו באמצע','עינית מצלמה עם לוגו הקורס וכיתוב "פרק 3: תאורה"','תגדיל את הכותרת ותוסיף מדבקה אדומה "חדש!"','תהפוך את הכל לשחור-לבן עם נגיעות צהוב'];
+$('aichips').innerHTML=CHIPS.map(c=>`<button type="button">${esc(c)}</button>`).join('');
+$('aichips').onclick=e=>{const b=e.target.closest('button');if(b){$('aiq').value=b.textContent;$('aiq').focus()}};
+const COLRE=/^(\$(c1|c2|c3|ink|light|on1|on2|on3)|#[0-9a-fA-F]{6})$/;
+const okc=(v,d=null)=>typeof v==='string'&&COLRE.test(v)?v:d;
+const LOGODESC={rel:'R.E.L logo in brand yellow, aspect h=0.5*w (for dark backgrounds / over video)',relD:'R.E.L logo in black (for light/yellow backgrounds)',relW:'R.E.L logo in white',relFull:'R.E.L logo with "אריאל נוימן הפקות" and phone number, h=0.7*w',story:'"לא רק סטורי" course logo, colourful illustrated, h=0.54*w (best over video or dark backgrounds)'};
+function keyOf(src){const l=st.lib.find(x=>x.src===src);return l?(l.k||'rel'):'rel'}
+function toPx(L,W,H){const o={type:L.type,name:L.name,x:Math.round(L.x*W),y:Math.round(L.y*H),w:Math.round(L.w*W),h:Math.round(L.h*H)};
+  if(L.rot)o.rot=L.rot;if(L.op!=null&&L.op!==1)o.op=L.op;if(L.locked)o.locked=true;if(L.hidden)o.hidden=true;
+  const keys={shape:['shape','fill','radius','stroke','sw'],text:['text','font','size','color','align','bg','bgMode','pad','radius','stroke','sw','shadow','lh'],hole:['radius','stroke','sw'],lower:['nameT','role','style','font','size','c1','ink1','c2','ink2','c3'],image:[]}[L.type]||[];
+  keys.forEach(k=>{if(L[k]!=null&&L[k]!==false)o[k]=L[k]});
+  if(L.type==='image'){o.logo=L.auto?'rel':keyOf(L.src);if(L.auto)o.auto=true}
+  if(L.type==='text')delete o.h;return o}
+function fromPx(o,W,H){
+  const T=['shape','text','image','hole','lower'];if(!o||!T.includes(o.type))return null;
+  const n=(v,d)=>Number.isFinite(+v)?+v:d;
+  const L={id:uid(),type:o.type,name:String(o.name||NAMES[o.type]).slice(0,40),x:n(o.x,0)/W,y:n(o.y,0)/H,w:Math.max(10,n(o.w,300))/W,h:Math.max(10,n(o.h,120))/H,rot:n(o.rot,0),op:Math.min(1,Math.max(.05,n(o.op,1))),hidden:!!o.hidden,locked:!!o.locked};
+  if(o.type==='shape')Object.assign(L,{shape:SHAPES.some(s=>s[0]===o.shape)?o.shape:'rect',fill:okc(o.fill),radius:n(o.radius,0),stroke:okc(o.stroke),sw:n(o.sw,o.shape==='corners'?12:0)}),o.shape==='corners'&&!L.stroke&&(L.stroke=L.fill||'$c1');
+  if(o.type==='text')Object.assign(L,{text:String(o.text??'טקסט').slice(0,300),font:FONTS.some(f=>f[0]===o.font)?o.font:st.brand.font,size:Math.min(300,Math.max(12,n(o.size,80))),color:okc(o.color,'$on1'),align:['right','center','left'].includes(o.align)?o.align:'right',bg:okc(o.bg),bgMode:o.bgMode==='lines'?'lines':'box',pad:n(o.pad,o.bg?18:0),radius:n(o.radius,16),stroke:okc(o.stroke),sw:n(o.sw,0),shadow:!!o.shadow,lh:Math.min(2,Math.max(.8,n(o.lh,1.08)))});
+  if(o.type==='image'){const k=String(o.logo||'rel');L.src=(st.lib.find(l=>l.k===k)||st.lib[0]).src;if(o.auto){L.auto='bg';L.on='$c1'}}
+  if(o.type==='hole')Object.assign(L,{radius:n(o.radius,40),stroke:okc(o.stroke),sw:n(o.sw,0)});
+  if(o.type==='lower')Object.assign(L,{nameT:String(o.nameT||'שם הדובר').slice(0,60),role:String(o.role||'').slice(0,80),style:LSTY.some(s=>s[0]===o.style)?o.style:'bar',font:FONTS.some(f=>f[0]===o.font)?o.font:st.brand.font,size:Math.min(160,Math.max(30,n(o.size,76))),c1:okc(o.c1,'$c1'),ink1:okc(o.ink1,'$on1'),c2:okc(o.c2,'$light'),ink2:okc(o.ink2,'$ink'),c3:okc(o.c3,'$c3')});
+  return L}
+function aiSystem(W,H){const B=st.brand;
+  return `You are a senior motion/social designer. You design branded overlay frames ("grids") that sit on top of short vertical videos (Reels/TikTok/Shorts) for a Hebrew-speaking video producer, R.E.L אריאל נוימן הפקות, and his course "לא רק סטורי".
+Canvas: ${W}x${H}px (format ${st.fmt}). The video plays UNDER the grid, so most of the middle must stay empty (transparent). Never cover the whole canvas with an opaque layer unless you cut one or more "hole" layers (video windows) in it.
+${st.fmt==='9:16'?'Instagram safe zones: top 0-220px and bottom '+(H-420)+'-'+H+'px are covered by app UI; the right 150px from y=860 down has buttons. Keep titles/important text out of them; small logos, signature and decorative bands may touch them.':''}
+Layers are drawn in array order (first = bottom). All numbers are pixels on this canvas. Text is Hebrew, right-to-left.
+Layer types (only these fields):
+- shape: {type:"shape",name,x,y,w,h,rot?,shape:"rect"|"ellipse"|"diag"|"waveTop"|"waveBottom"|"burst"|"arch"|"corners",fill,radius?,stroke?,sw?}  (diag = band with slanted top edge, waveTop = band with wavy top edge for the bottom of the frame, waveBottom = wavy bottom edge for the top of the frame, burst = starburst sticker, corners = camera-viewfinder corner brackets drawn with stroke+sw, arch = arch outline)
+- text: {type:"text",name,x,y,w,text,font,size,color,align:"right"|"center"|"left",bg?,bgMode?:"box"|"lines",pad?,radius?,stroke?,sw?,shadow?,lh?,rot?}  (y is the top; height is automatic; "\\n" breaks lines; bg+bgMode "lines" = highlighter behind each line; size 70-110 titles, 40-60 text, 28-40 small)
+- image: {type:"image",name,x,y,w,logo,auto?}  (height follows the logo's aspect; auto:true picks black or yellow R.E.L automatically for the main brand colour behind it)
+- hole: {type:"hole",x,y,w,h,radius,stroke?,sw?}  (cuts a transparent video window through everything drawn before it)
+- lower: {type:"lower",x,y,w,nameT,role,style:"bar"|"pill"|"line"|"stack"|"card",font,size,c1,ink1,c2,ink2,c3}  (speaker lower-third: name + role)
+Colours: use brand tokens "$c1" (main, now ${B.c1}), "$c2" (second, ${B.c2}), "$c3" (accent, ${B.c3}), "$ink" (${B.ink}), "$light" (${B.light}), "$on1"/"$on2"/"$on3" (automatic readable text colour on c1/c2/c3), or "#rrggbb". Prefer tokens so the user's palette keeps working.
+Fonts: ${FONTS.map(f=>f[0]).join(', ')}. Brand title font: ${B.font}. Heebo is good for small text.
+Logos available (logo field): ${st.lib.map(l=>`${l.k||'rel'} = ${LOGODESC[l.k]||'logo uploaded by the user'}`).join('; ')}.
+Brand texts: handle/phone "${B.handle}", default title "${B.title.replace(/\n/g,' / ')}".
+Design well: one clear idea, strong shapes, generous consistent margins (50-60px), real hierarchy, high contrast text (use $on1 on $c1 etc.), a small R.E.L signature logo (w 150-200) in a bottom corner unless asked otherwise. Use the user's own words for text; do not invent facts.
+You may also change the palette by returning "brand": {"c1":"#..","c2":"#..","c3":"#..","ink":"#..","light":"#.."} (only when the user asks for colours).
+Reply with ONLY one JSON object, no markdown: {"say":"one short Hebrew sentence on what you did","brand":{...optional},"layers":[...the complete list of layers...]}`}
+async function aiRun(mode){
+  const q=$('aiq').value.trim();if(!q){msg('כתבו קודם מה לבנות');$('aiq').focus();return}
+  const [W,H]=dims(),box=$('ai'),bt=[$('aiNew'),$('aiEdit')];
+  const prompt=`בקשת המשתמש: ${q}\n\n`+(mode==='edit'?`זה הגריד הנוכחי. שנה אותו לפי הבקשה ושמור את כל מה שלא ביקשו לשנות:\n${JSON.stringify(st.layers.map(L=>toPx(L,W,H)))}`:'צור גריד חדש מאפס.');
+  const sys=aiSystem(W,H);box.classList.add('busy');bt.forEach(b=>b.disabled=true);$('aiSay').textContent='חושב ומעצב…';
+  try{
+    let text;
+    if(sampleNS){const r=await sampleNS(sys+'\n\n'+prompt,{modelTier:'default',cache:false});text=r.text}
+    else{const r=await fetch('api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system:sys,prompt})});let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||'ה-AI לא זמין כאן. נסו באתר עצמו.');text=j.text}
+    const a=text.indexOf('{'),b=text.lastIndexOf('}');const out=JSON.parse(text.slice(a,b+1));
+    const layers=(out.layers||[]).map(o=>fromPx(o,W,H)).filter(Boolean);if(!layers.length)throw new Error('ה-AI לא החזיר עיצוב. נסו לנסח אחרת.');
+    push(true);
+    if(out.brand&&typeof out.brand==='object')for(const k of ['c1','c2','c3','ink','light'])if(/^#[0-9a-fA-F]{6}$/.test(out.brand[k]||''))st.brand[k]=out.brand[k];
+    st.layers=layers;sel=null;all();
+    $('aiSay').textContent=(out.say?String(out.say).slice(0,200)+' ':'')+'(אפשר לבטל עם Ctrl+Z)';
+  }catch(e){$('aiSay').textContent=e&&e.code==='rate_limited'?'יותר מדי בקשות, נסו שוב בעוד רגע.':(e&&e.message)||'משהו השתבש. נסו שוב.'}
+  finally{box.classList.remove('busy');bt.forEach(b=>b.disabled=false)}
+}
+$('aiNew').onclick=()=>aiRun('new');$('aiEdit').onclick=()=>aiRun('edit');
+$('aiq').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();aiRun(st.layers.length?'edit':'new')}});
 
 /* ---------- boot ---------- */
 function boot(data){
