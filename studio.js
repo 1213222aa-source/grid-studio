@@ -7,7 +7,8 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const even = n => Math.max(2, Math.round(n / 2) * 2);
 const MBURL = new URL('./vendor/mediabunny.min.mjs', import.meta.url).href;
 let MBp = null;
-const loadMB = () => (MBp ||= import(MBURL));
+const MBCDN = 'https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/dist/bundles/mediabunny.min.mjs';
+const loadMB = () => (MBp ||= import(MBURL).catch(() => import(MBCDN)).catch(e => { MBp = null; throw e; }));
 
 /* ---------------- size helpers ---------------- */
 // Output size from the source: keep its shape, at most 1920 on the long side, even numbers for H.264.
