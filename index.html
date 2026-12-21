@@ -68,15 +68,7 @@ main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,460px);gap:18p
 
 /* viewfinder around the canvas */
 .vf{position:relative;padding:16px;max-width:100%}
-.vf>i{position:absolute;width:40px;height:40px;border:2.5px solid var(--y);pointer-events:none;z-index:2}
-.vf>i:nth-of-type(1){top:0;right:0;border-left:0;border-bottom:0}
-.vf>i:nth-of-type(2){top:0;left:0;border-right:0;border-bottom:0}
-.vf>i:nth-of-type(3){bottom:0;right:0;border-left:0;border-top:0}
-.vf>i:nth-of-type(4){bottom:0;left:0;border-right:0;border-top:0}
-.hud{position:absolute;z-index:3;font:700 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.1em;color:#fff;display:flex;align-items:center;gap:8px;direction:ltr;pointer-events:none;text-shadow:0 1px 4px #000}
-.hud.rc{top:26px;left:28px}.hud.rc::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 12px var(--red);animation:blink 1.6s infinite}
-.hud.fm{top:26px;right:28px;color:var(--y)}
-.wrap{position:relative;max-width:100%;border-radius:12px;overflow:hidden;box-shadow:0 40px 100px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.05),0 0 90px rgba(248,194,61,.07);background:repeating-conic-gradient(#1c1c1c 0 25%,#262626 0 50%) 0 0/22px 22px}
+.wrap{position:relative;max-width:100%;border-radius:12px;overflow:hidden;box-shadow:0 40px 100px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.05);background:repeating-conic-gradient(#1c1c1c 0 25%,#262626 0 50%) 0 0/22px 22px}
 .wrap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #cv{display:block;position:relative;width:100%;height:100%;touch-action:none;cursor:default}
 .keys{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;color:#7d7a72;font-size:13px}
@@ -731,9 +723,9 @@ $('vexp').onclick=async()=>{await document.fonts.ready;
   const btn=$('vexp');btn.disabled=true;$('prog').hidden=false;const bar=$('prog').firstElementChild;
   vid.pause();vid.loop=false;vid.muted=false;vid.currentTime=0;await new Promise(r=>vid.addEventListener('seeked',r,{once:true}));
   const fit=$('vfit').value,frame=()=>{const vw=vid.videoWidth,vh=vid.videoHeight,k=fit==='cover'?Math.max(W/vw,H/vh):Math.min(W/vw,H/vh);c.fillStyle='#000';c.fillRect(0,0,W,H);c.drawImage(vid,(W-vw*k)/2,(H-vh*k)/2,vw*k,vh*k);c.drawImage(d.canvas,0,0);bar.style.width=(vid.currentTime/vid.duration*100)+'%'};
-  let on=true;const loop=()=>{if(!on)return;frame();requestAnimationFrame(loop)};
+  let on=true;const rvfc=vid.requestVideoFrameCallback?.bind(vid);const loop=()=>{if(!on)return;frame();if(rvfc)rvfc(loop);else requestAnimationFrame(loop)};const tick=setInterval(()=>on&&frame(),40);
   frame();rec.start(250);await vid.play();loop();msg('מייצא… השאירו את הלשונית פתוחה.');
-  await new Promise(r=>vid.addEventListener('ended',r,{once:true}));frame();on=false;
+  await new Promise(r=>vid.addEventListener('ended',r,{once:true}));frame();on=false;clearInterval(tick);
   await new Promise(r=>{rec.onstop=r;rec.stop()});
   vid.muted=true;vid.loop=true;vid.play().catch(()=>{});btn.disabled=false;$('prog').hidden=true;
   give(new Blob(parts,{type:mime||'video/webm'}),fname(/mp4/.test(mime)?'mp4':'webm'));
