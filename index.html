@@ -151,6 +151,34 @@ input[type=range]{width:100%;accent-color:var(--y);min-height:30px}
 @keyframes spin{to{transform:rotate(360deg)}}
 #aiSay{color:#e9e4d4;min-height:0}
 #aiSay:empty{display:none}
+[hidden]{display:none!important}
+.panes{display:grid;gap:12px}
+.vbox .empty[hidden],.vbox video[hidden],.btn[hidden],.row[hidden]{display:none!important}
+.xl{color:var(--y);font-size:13.5px;font-weight:700;text-decoration:none}.xl:hover{text-decoration:underline}
+.vctl{display:flex;align-items:center;gap:10px;width:100%;max-width:520px}
+.vctl input{flex:1}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:28px;padding:5px;border-radius:16px}
+.tools button{height:52px;font-size:15px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px}
+.tools button b{font-size:18px}
+@media(max-width:600px){.tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.vbox{position:relative;border-radius:12px;overflow:hidden;background:#000;box-shadow:0 40px 100px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.06);width:270px;height:480px;max-width:100%}
+.vbox video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;background:#000}
+.vbox canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.vbox .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--muted);font-weight:700;background:repeating-conic-gradient(#1c1c1c 0 25%,#262626 0 50%) 0 0/22px 22px}
+.vstage{width:100%;display:flex;justify-content:center}
+.chk{display:flex;align-items:center;gap:10px;font-size:15px;color:#fff;font-weight:800;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--y)}
+.box.off>:not(h2):not(.chk){opacity:.35;pointer-events:none}
+.rng{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}
+.rng span{min-width:52px;text-align:left;color:#fff;font-weight:800;font-size:13px}
+.file.dis{opacity:.4;pointer-events:none}
+.status{font-size:14px;color:#e9e4d4;font-weight:700;margin:0;min-height:1.4em}
+.mus{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.mus a{display:grid;gap:6px;padding:18px;border-radius:18px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:#fff;text-decoration:none;transition:border-color .2s,transform .2s}
+.mus a:hover{border-color:rgba(248,194,61,.6);transform:translateY(-2px)}
+.mus a b{font-size:17px}.mus a span{color:var(--muted);font-size:13.5px}.mus a i{font-style:normal;color:var(--y);font-size:12.5px;font-weight:800}
+.tips{display:grid;gap:10px;margin:0;padding:0 20px 0 0;color:#d9d4c4;font-size:15px}
+main.one{grid-template-columns:minmax(0,1fr)}
 footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13px;padding:0 16px 30px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -167,7 +195,7 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
   <div class="top">
     <div class="logo">
       <div class="mark"><svg class="i"><use href="#i-rec"/></svg></div>
-      <div><b>אריאל נוימן הפקות</b><span>מחולל גרידים · סדנת סושיאל</span></div>
+      <div><b>אריאל נוימן הפקות</b><span>סטודיו עריכה · סדנת לא רק סטורי</span></div>
       <img src="assets/rel-mark.png" alt="R.E.L">
     </div>
     <div class="sys">
@@ -179,8 +207,8 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
 
   <div class="hero">
     <div>
-      <h1>מחולל <span>גרידים</span></h1>
-      <p>מסגרת ממותגת לסרטון בדקה: בוחרים תבנית, גוררים, משנים צבעים ומורידים PNG שקוף או סרטון מוכן עם הגריד.</p>
+      <h1 id="heroH">מחולל <span>גרידים</span></h1>
+      <p id="heroP">מסגרת ממותגת לסרטון בדקה: בוחרים תבנית, גוררים, משנים צבעים ומורידים PNG שקוף או סרטון מוכן עם הגריד.</p>
     </div>
     <div class="heroR">
       <img class="story" src="assets/story-logo.png" alt="לא רק סטורי · סדנת צילום ועריכת וידאו בסמארטפון">
@@ -188,7 +216,14 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
     </div>
   </div>
 
-  <main>
+  <nav class="tools seg" id="tools" role="tablist" aria-label="כלים">
+    <button type="button" role="tab" data-t="grid" aria-selected="true"><b>▦</b>מחולל גרידים</button>
+    <button type="button" role="tab" data-t="lesson" aria-selected="false"><b>▶</b>סרטון שיעור</button>
+    <button type="button" role="tab" data-t="gv" aria-selected="false"><b>⧉</b>סרטון + גריד</button>
+    <button type="button" role="tab" data-t="music" aria-selected="false"><b>♪</b>מוזיקה וכלים</button>
+  </nav>
+
+  <main class="tool" id="t-grid">
     <section class="card stage">
       <h3><span class="n">1</span> הגריד <span class="pill" id="pSel"><i></i>לא נבחר אלמנט</span></h3>
       <div class="bar">
@@ -235,6 +270,7 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
           <p class="small">מעלים את הלוגו שלכם, והוא נכנס אוטומטית לכל מקום שכתוב בו "הלוגו שלכם". לחיצה על לוגו בספרייה מוסיפה אותו שוב.</p>
           <div class="lib" id="lib"></div>
           <label class="file">העלאת לוגו נוסף (PNG שקוף עדיף)<input type="file" id="up" accept="image/*" multiple></label>
+          <a class="xl" href="https://toolz.co.il/product/remove-bg/" target="_blank" rel="noopener">ללוגו יש רקע? הסרת רקע בחינם ↗</a>
         </div>
         <div class="box"><h2>אלמנטים</h2><div class="adds" id="adds"></div></div>
         <div class="box"><h2>כותרות דובר</h2><div class="adds" id="lowers"></div></div>
@@ -281,9 +317,8 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
         <div class="box"><h2>סרטון עם הגריד</h2>
           <label class="file">העלאת סרטון לבדיקה ולייצוא<input type="file" id="vup" accept="video/*"></label>
           <label>התאמת הסרטון<select id="vfit"><option value="cover">ממלא את המסך</option><option value="contain">כולו בפנים</option></select></label>
-          <button class="btn go" type="button" id="vexp" disabled><svg class="i"><use href="#i-rec"/></svg>ייצוא סרטון מוכן</button>
-          <div class="prog" id="prog" hidden><i></i></div>
-          <p class="small">הייצוא רץ בזמן אמת: סרטון של 30 שניות לוקח 30 שניות. נשמר כ-MP4 אם הדפדפן תומך, אחרת WebM.</p>
+          <button class="btn go" type="button" id="vexp"><svg class="i"><use href="#i-rec"/></svg>ייצוא סרטון עם הגריד</button>
+          <p class="small">הייצוא נעשה בכלי "סרטון + גריד", במהירות גבוהה.</p>
         </div>
         <div class="box"><h2>התבניות שלי</h2>
           <div class="row"><input type="text" id="sname" placeholder="שם לתבנית" style="flex:1"><button class="btn" type="button" id="ssave">שמירה</button></div>
@@ -292,6 +327,105 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
         </div>
       </section>
     </aside>
+  </main>
+
+  <main class="tool" id="t-lesson" hidden>
+    <section class="card stage">
+      <h3><span class="n">1</span> תצוגה מקדימה <span class="pill" id="lsInfo"><i></i>עוד לא הועלה סרטון</span></h3>
+      <div class="vstage"><div class="vbox" id="lsWrap"><video id="lsVid" controls muted playsinline preload="metadata"></video><canvas id="lsCv"></canvas><div class="empty" id="lsEmpty">העלו סרטון שיעור<br>כדי לראות כאן תצוגה מקדימה</div></div></div>
+      <div class="row"><button class="btn sm" type="button" id="lsSeeA">לראות את הפתיחה</button><button class="btn sm" type="button" id="lsSeeB">לראות את הסיום</button></div>
+    </section>
+    <aside class="card"><div class="panes">
+      <div class="box"><h2>הסרטון</h2>
+        <label class="file" id="lsFileL">העלאת סרטון שיעור (MP4 / MOV)<input type="file" id="lsFile" accept="video/*"></label>
+        <p class="small">הסרטון לא עולה לשום שרת: הכול קורה במחשב שלכם.</p>
+      </div>
+      <div class="box" id="lsOpenBox"><h2>כותרת פתיחה</h2>
+        <label class="chk"><input type="checkbox" id="lsOpenOn" checked>להציג כותרת בתחילת הסרטון</label>
+        <label>כותרת<input type="text" id="lsOpenT" value="שם השיעור"></label>
+        <label>שורה שנייה<input type="text" id="lsOpenS" value="שם המרצה · שם המוסד"></label>
+        <label>כמה זמן<div class="rng"><input type="range" id="lsOpenSec" min="2" max="10" step="1" value="4"><span id="lsOpenSecV"></span></div></label>
+      </div>
+      <div class="box" id="lsCloseBox"><h2>כותרת סיום</h2>
+        <label class="chk"><input type="checkbox" id="lsCloseOn" checked>להציג כותרת בסוף הסרטון</label>
+        <label>כותרת<input type="text" id="lsCloseT" value="תודה שצפיתם!"></label>
+        <label>שורה שנייה<input type="text" id="lsCloseS" value="נתראה בשיעור הבא"></label>
+        <label>כמה זמן<div class="rng"><input type="range" id="lsCloseSec" min="2" max="10" step="1" value="4"><span id="lsCloseSecV"></span></div></label>
+      </div>
+      <div class="box"><h2>עיצוב הכותרות</h2>
+        <div class="seg" id="lsStyle"><button type="button" data-v="card" aria-pressed="true">כרטיס</button><button type="button" data-v="bar" aria-pressed="false">פס רחב</button><button type="button" data-v="center" aria-pressed="false">מרכז המסך</button></div>
+        <div class="seg" id="lsScheme"><button type="button" data-v="light" aria-pressed="true">לבן, כתב שחור</button><button type="button" data-v="dark" aria-pressed="false">שחור, כתב לבן</button></div>
+        <label>גופן<select id="lsFont"><option value="Heebo">Heebo</option><option value="Rubik">Rubik</option><option value="Assistant">Assistant</option><option value="Secular One">Secular One</option><option value="Suez One">Suez One</option><option value="Frank Ruhl Libre">Frank Ruhl Libre</option><option value="Amatic SC">Amatic SC</option><option value="Karantina">Karantina</option></select></label>
+      </div>
+      <div class="box" id="lsMarkBox"><h2>לוגו לאורך כל הסרטון</h2>
+        <label class="chk"><input type="checkbox" id="lsMarkOn" checked>להציג לוגו</label>
+        <label class="file">העלאת לוגו (PNG שקוף הכי יפה)<input type="file" id="lsLogo" accept="image/*"></label>
+        <a class="xl" href="https://toolz.co.il/product/remove-bg/" target="_blank" rel="noopener">ללוגו יש רקע? הסרת רקע בחינם ↗</a>
+        <div class="row"><span class="small" id="lsLogoName">עוד לא נבחר לוגו</span><button class="btn sm" type="button" id="lsFromGrid">הלוגו מהמחולל</button></div>
+        <div class="seg" id="lsCorner"><button type="button" data-v="tr" aria-pressed="true">למעלה ימין</button><button type="button" data-v="tl" aria-pressed="false">למעלה שמאל</button><button type="button" data-v="br" aria-pressed="false">למטה ימין</button><button type="button" data-v="bl" aria-pressed="false">למטה שמאל</button></div>
+        <label>גודל<div class="rng"><input type="range" id="lsSize" min="6" max="40" step="1" value="16"><span id="lsSizeV"></span></div></label>
+        <label>שקיפות<div class="rng"><input type="range" id="lsOp" min="20" max="100" step="5" value="90"><span id="lsOpV"></span></div></label>
+      </div>
+      <div class="box"><h2>ייצוא</h2>
+        <button class="btn go" type="button" id="lsGo" disabled>ייצוא סרטון מוכן (MP4)</button>
+        <div class="prog" id="lsProg" hidden><i></i></div>
+        <p class="status" id="lsStatus" aria-live="polite"></p>
+        <button class="btn sm" type="button" id="lsStop" hidden>ביטול הייצוא</button>
+      </div>
+    </div></aside>
+  </main>
+
+  <main class="tool" id="t-gv" hidden>
+    <section class="card stage">
+      <h3><span class="n">1</span> תצוגה מקדימה <span class="pill" id="gvInfo"><i></i>1080×1920</span></h3>
+      <div class="vstage"><div class="vbox" id="gvWrap"><video id="gvVid" muted playsinline preload="metadata" loop hidden></video><canvas id="gvCv"></canvas><div class="empty" id="gvEmpty">העלו סרטון<br>והגריד יופיע עליו</div></div></div>
+      <div class="vctl" id="gvCtl" hidden><button class="btn sm" type="button" id="gvPlay" aria-label="ניגון">▶ ניגון</button><input type="range" id="gvSeek" min="0" max="1000" value="0" aria-label="מיקום בסרטון"></div>
+    </section>
+    <aside class="card"><div class="panes">
+      <div class="box"><h2>הסרטון</h2>
+        <label class="file">העלאת סרטון (MP4 / MOV)<input type="file" id="gvFile" accept="video/*"></label>
+        <label>התאמת הסרטון לגריד<select id="gvFit"><option value="cover">ממלא את כל המסך (חותך שוליים)</option><option value="contain">כולו בפנים (פסים שחורים)</option></select></label>
+      </div>
+      <div class="box"><h2>הגריד</h2>
+        <div class="seg" id="gvSrc"><button type="button" data-v="gen" aria-pressed="true">הגריד מהמחולל</button><button type="button" data-v="png" aria-pressed="false">קובץ PNG שלי</button></div>
+        <div id="gvGenBox" class="row"><span class="small">משתמש בגריד שעיצבתם במחולל, בפורמט שבחרתם שם.</span><button class="btn sm" type="button" id="gvEdit">לעריכת הגריד</button></div>
+        <div id="gvPngBox" hidden><label class="file">העלאת גריד PNG שקוף (למשל מקנבה)<input type="file" id="gvPng" accept="image/png,image/webp"></label><p class="small" id="gvPngName">עוד לא נבחר קובץ</p></div>
+      </div>
+      <div class="box"><h2>ייצוא</h2>
+        <button class="btn go" type="button" id="gvGo" disabled>ייצוא סרטון עם הגריד (MP4)</button>
+        <div class="prog" id="gvProg" hidden><i></i></div>
+        <p class="status" id="gvStatus" aria-live="polite"></p>
+        <button class="btn sm" type="button" id="gvStop" hidden>ביטול הייצוא</button>
+      </div>
+    </div></aside>
+  </main>
+
+  <main class="tool one" id="t-music" hidden>
+    <section class="card">
+      <h3><span class="n">♪</span> ספריות מוזיקה חינמיות וחוקיות</h3>
+      <div class="mus">
+        <a href="https://www.youtube.com/audiolibrary" target="_blank" rel="noopener"><b>YouTube Audio Library</b><span>הספרייה החינמית של יוטיוב עצמו. אלפי שירים ואפקטים, מותר להשתמש בהם בסרטונים.</span><i>חלק מהשירים דורשים קרדיט · דורש חשבון גוגל</i></a>
+        <a href="https://pixabay.com/music/" target="_blank" rel="noopener"><b>Pixabay Music</b><span>מוזיקה חופשית לשימוש, כולל לרשתות חברתיות, בלי קרדיט חובה.</span><i>חינם · הורדה בלחיצה</i></a>
+        <a href="https://uppbeat.io/" target="_blank" rel="noopener"><b>Uppbeat</b><span>מוזיקה שנבנתה במיוחד ליוצרי תוכן. בחשבון החינמי יש מכסת הורדות בחודש.</span><i>חינם עם הרשמה</i></a>
+        <a href="https://freemusicarchive.org/" target="_blank" rel="noopener"><b>Free Music Archive</b><span>ארכיון גדול של מוזיקה ברישיונות פתוחים. בודקים את הרישיון של כל שיר.</span><i>חינם · לבדוק רישיון</i></a>
+      </div>
+    </section>
+    <section class="card">
+      <h3><span class="n">⚒</span> כלים שימושיים</h3>
+      <div class="mus">
+        <a href="https://yt-mp3.sc/en/" target="_blank" rel="noopener"><b>הורדת שירים מיוטיוב</b><span>ממירים סרטון מיוטיוב לקובץ MP3. מורידים רק מוזיקה שמותר לכם להשתמש בה, למשל מהספרייה החינמית של יוטיוב.</span><i>אתר חיצוני · יש בו פרסומות, לא ללחוץ על חלונות קופצים</i></a>
+        <a href="https://toolz.co.il/product/remove-bg/" target="_blank" rel="noopener"><b>הסרת רקע מלוגו</b><span>מעלים לוגו עם רקע לבן או צבעוני ומקבלים PNG שקוף, מוכן להעלאה לגריד ולסרטון.</span><i>אתר חיצוני · חינם</i></a>
+      </div>
+    </section>
+    <section class="card">
+      <h3><span class="n">!</span> כמה כללים פשוטים</h3>
+      <ul class="tips">
+        <li>לרילס וטיקטוק הכי בטוח להוסיף מוזיקה מתוך הספרייה של האפליקציה עצמה, ממש לפני ההעלאה.</li>
+        <li>שיר שהורד מיוטיוב או מספוטיפיי שייך למישהו אחר: הסרטון עלול להיחסם או להיות מושתק.</li>
+        <li>כשכתוב שצריך קרדיט, מוסיפים בתיאור הפוסט את שם השיר ואת שם היוצר.</li>
+        <li>לסרטוני שיעור עם דיבור, מוזיקת רקע שקטה ובלי מילים מפריעה הכי פחות.</li>
+      </ul>
+    </section>
   </main>
 </div>
 <p id="msg" role="status"></p>
@@ -689,6 +823,7 @@ const endDrag=()=>{if(drag){drag=null;guides=[];save();propsUI();req()}};
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
 cv.addEventListener('dblclick',()=>{const L=cur();if(!L)return;setTab('edit');const f=$('f-text')||$('f-nameT');if(f){f.focus();f.select&&f.select()}});
 addEventListener('keydown',e=>{
+  if($('t-grid').hidden)return;
   const tag=document.activeElement.tagName;if(/INPUT|SELECT|TEXTAREA/.test(tag))return;
   const m=e.ctrlKey||e.metaKey;
   if(m&&e.key.toLowerCase()==='s'){e.preventDefault();$('png').click();return}
@@ -720,26 +855,7 @@ $('zip').onclick=async()=>{msg('מכין את כל הפורמטים…');try{awa
   st.fmt=keep;req();give(await z.generateAsync({type:'blob'}),'grids.zip')};
 $('vfit').onchange=e=>{vid.style.objectFit=e.target.value};
 $('vup').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;vid.src=URL.createObjectURL(f);vid.hidden=false;vid.muted=true;vid.play().catch(()=>{});$('vexp').disabled=false;req();msg('הסרטון מוצג מתחת לגריד.')});
-let actx,asrc,adest;
-$('vexp').onclick=async()=>{await document.fonts.ready;
-  if(!vid.src||!window.MediaRecorder){msg('הדפדפן הזה לא תומך בייצוא וידאו.');return}
-  const [W,H]=dims(),out=document.createElement('canvas');out.width=W;out.height=H;const c=out.getContext('2d');
-  const d=document.createElement('canvas').getContext('2d');renderDesign(d,st.layers,W,H);
-  const stream=out.captureStream(30),tracks=[...stream.getVideoTracks()];
-  try{if(!actx){actx=new AudioContext();asrc=actx.createMediaElementSource(vid);adest=actx.createMediaStreamDestination();asrc.connect(adest)}await actx.resume();tracks.push(...adest.stream.getAudioTracks())}catch(e){}
-  const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
-  const rec=new MediaRecorder(new MediaStream(tracks),{mimeType:mime,videoBitsPerSecond:2e7}),parts=[];
-  rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
-  const btn=$('vexp');btn.disabled=true;$('prog').hidden=false;const bar=$('prog').firstElementChild;
-  vid.pause();vid.loop=false;vid.muted=false;vid.currentTime=0;await new Promise(r=>vid.addEventListener('seeked',r,{once:true}));
-  const fit=$('vfit').value,frame=()=>{const vw=vid.videoWidth,vh=vid.videoHeight,k=fit==='cover'?Math.max(W/vw,H/vh):Math.min(W/vw,H/vh);c.fillStyle='#000';c.fillRect(0,0,W,H);c.drawImage(vid,(W-vw*k)/2,(H-vh*k)/2,vw*k,vh*k);c.drawImage(d.canvas,0,0);bar.style.width=(vid.currentTime/vid.duration*100)+'%'};
-  let on=true;const rvfc=vid.requestVideoFrameCallback?.bind(vid);const loop=()=>{if(!on)return;frame();if(rvfc)rvfc(loop);else requestAnimationFrame(loop)};const tick=setInterval(()=>on&&frame(),40);
-  frame();rec.start(250);await vid.play();loop();msg('מייצא… השאירו את הלשונית פתוחה.');
-  await new Promise(r=>vid.addEventListener('ended',r,{once:true}));frame();on=false;clearInterval(tick);
-  await new Promise(r=>{rec.onstop=r;rec.stop()});
-  vid.muted=true;vid.loop=true;vid.play().catch(()=>{});btn.disabled=false;$('prog').hidden=true;
-  give(new Blob(parts,{type:mime||'video/webm'}),fname(/mp4/.test(mime)?'mp4':'webm'));
-};
+$('vexp').onclick=()=>{const f=$('vup').files[0];window.STUDIO?window.STUDIO.openGridVideo(f||null):msg('רגע, הכלים עוד נטענים.')};
 
 /* saves */
 const getSaves=()=>{try{return JSON.parse(localStorage.getItem(SKEY))||[]}catch(e){return[]}};
@@ -828,10 +944,13 @@ function boot(data){
   setTab('tpl');all();ub();
   Promise.all(FONTS.map(([f,w])=>document.fonts.load(`${w} 80px "${f}"`,'אב'))).then(()=>{req();thumbs()},()=>{});
   document.fonts.ready.then(()=>{req();thumbs()});
+  dispatchEvent(new Event('gs-ready'));
 }
+window.GS={get st(){return st},dims:()=>dims(),FMT,renderDesign:(c,l,W,H,k)=>renderDesign(c,l,W,H,k),give:(b,n)=>give(b,n),msg:t=>msg(t),fitImg:(i,w)=>fitImg(i,w),req:()=>req()};
 window.claude?.use?.('downloads').then(d=>{dl=d},()=>{});
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
 </script>
+<script type="module" src="studio.js"></script>
 </body>
 </html>
