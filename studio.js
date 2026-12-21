@@ -22,6 +22,18 @@ function fmtTime(s) {
   return m ? `${m}:${String(r).padStart(2, '0')} דק'` : `${r} שנ'`;
 }
 
+/* ---------------- framing ---------------- */
+// Where the video goes inside a W x H frame. fr = { fit: 'cover'|'contain'|'fill', zoom, x, y };
+// x / y move the video by a fraction of half the frame (-1..1), positive = right / down.
+const FRAME0 = { fit: 'cover', zoom: 1, x: 0, y: 0 };
+function place(vw, vh, W, H, fr = FRAME0) {
+  const z = fr.zoom || 1;
+  let w, h;
+  if (fr.fit === 'fill' || !vw || !vh) { w = W * z; h = H * z; }
+  else { const k = (fr.fit === 'contain' ? Math.min(W / vw, H / vh) : Math.max(W / vw, H / vh)) * z; w = vw * k; h = vh * k; }
+  return [(W - w) / 2 + (fr.x || 0) * W / 2, (H - h) / 2 + (fr.y || 0) * H / 2, w, h];
+}
+
 /* ---------------- music mixing ---------------- */
 // M = { buf: AudioBuffer at 48 kHz, vol, orig, offset (s), loop, fade }
 const MUSIC_RATE = 48000;
@@ -62,7 +74,8 @@ async function fastOK() {
 }
 const canceled = () => Object.assign(new Error('בוטל'), { canceled: true });
 
-async function renderFast({ file, size, fit, draw, music, onProgress, signal }) {
+async function renderFast({ file, size, fit, frame, draw, music, onProgress, signal }) {
+  const fr = frame || { ...FRAME0, fit: fit || 'fill' };
   const MB = await loadMB();
   const input = new MB.Input({ source: new MB.BlobSource(file), formats: MB.ALL_FORMATS });
   let conv = null, output = null, extra = null;
@@ -75,6 +88,8 @@ async function renderFast({ file, size, fit, draw, music, onProgress, signal }) 
     if (!(await vt.canDecode())) throw new Error('video decode not supported');
     const dur = await input.computeDuration();
     const [W, H] = size(vt.displayWidth, vt.displayHeight);
+    const [sw, sh] = srcSize(vt.displayWidth, vt.displayHeight); // upright source frames, drawn into place below
+    const [dx, dy, dw, dh] = place(sw, sh, W, H, fr);
     const codec = await MB.getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'], { width: W, height: H });
     if (!codec) throw new Error('video encode not supported');
     const at = await input.getPrimaryAudioTrack();
@@ -84,12 +99,13 @@ async function renderFast({ file, size, fit, draw, music, onProgress, signal }) 
     output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new MB.BufferTarget() });
     const cv = new OffscreenCanvas(W, H), c = cv.getContext('2d');
     const video = {
-      width: W, height: H, fit, codec, quality: MB.QUALITY_HIGH, forceTranscode: true,
+      width: sw, height: sh, fit: 'fill', codec, quality: MB.QUALITY_HIGH, forceTranscode: true,
       processedWidth: W, processedHeight: H,
       process: s => {
         c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
         c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
-        s.draw(c, 0, 0, W, H);
+        c.imageSmoothingQuality = 'high';
+        s.draw(c, dx, dy, dw, dh);
         draw(c, s.timestamp, dur, W, H);
         return new MB.VideoSample(cv, { timestamp: s.timestamp, duration: s.duration });
       }
@@ -128,7 +144,8 @@ async function renderFast({ file, size, fit, draw, music, onProgress, signal }) 
           const len = Math.min(n, Math.round((dur - t) * MUSIC_RATE)); if (len <= 0) break;
           const planes = [new Float32Array(len), new Float32Array(len)];
           mixMusic(planes, MUSIC_RATE, t, music, dur); clip(planes);
-          await extra.add(new MB.AudioSample({ data: joinPlanes(planes), format: 'f32-planar', numberOfChannels: 2, sampleRate: MUSIC_RATE, timestamp: t }));
+          const smp = new MB.AudioSample({ data: joinPlanes(planes), format: 'f32-planar', numberOfChannels: 2, sampleRate: MUSIC_RATE, timestamp: t });
+          try { await extra.add(smp); } finally { smp.close(); } // samples we add are ours to close
         }
         extra.close();
       };
@@ -148,7 +165,8 @@ async function renderFast({ file, size, fit, draw, music, onProgress, signal }) 
 }
 
 // Fallback: play the video (silently: the sound only goes into the recording) and record the canvas.
-async function renderRealtime({ file, size, fit, draw, music, onProgress, signal }) {
+async function renderRealtime({ file, size, fit, frame: frameOpt, draw, music, onProgress, signal }) {
+  const fr = frameOpt || { ...FRAME0, fit: fit || 'fill' };
   if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) throw Object.assign(new Error('הדפדפן הזה לא יכול לייצא וידאו. נסו כרום או אדג׳ במחשב.'), { final: true });
   const v = document.createElement('video');
   const url = URL.createObjectURL(file);
@@ -182,8 +200,8 @@ async function renderRealtime({ file, size, fit, draw, music, onProgress, signal
     const vw = v.videoWidth, vh = v.videoHeight;
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
     c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
-    if (fit === 'fill') c.drawImage(v, 0, 0, W, H);
-    else { const k = fit === 'cover' ? Math.max(W / vw, H / vh) : Math.min(W / vw, H / vh); c.drawImage(v, (W - vw * k) / 2, (H - vh * k) / 2, vw * k, vh * k); }
+    const [x, y, w, h] = place(vw, vh, W, H, fr);
+    c.drawImage(v, x, y, w, h);
     draw(c, v.currentTime, dur, W, H);
     onProgress(dur ? clamp(v.currentTime / dur) : 0);
   };
@@ -230,7 +248,7 @@ async function renderVideo(opts) {
   } else opts.onMode && opts.onMode('realtime');
   return { ...(await renderRealtime(opts)), mode: 'realtime' };
 }
-window.STUDIO_ENGINE = { renderVideo, renderFast, renderRealtime, decodeMusic };
+window.STUDIO_ENGINE = { renderVideo, renderFast, renderRealtime, decodeMusic, place };
 
 /* ---------------- shared export UI ---------------- */
 let busy = null;
@@ -354,6 +372,73 @@ const readURL = f => new Promise((ok, no) => { const r = new FileReader(); r.onl
 const isVideo = f => f && (/^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name));
 const isImage = f => f && (/^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|svg)$/i.test(f.name));
 
+/* ---------------- player controls (the preview has no native controls: zoom would crop them) ---------------- */
+function playerControls(p, vid) {
+  const play = $(p + 'Play'), seek = $(p + 'Seek'), snd = $(p + 'Snd');
+  play.onclick = () => { if (!vid.currentSrc) return; vid.paused ? vid.play().catch(() => { }) : vid.pause(); };
+  snd.onclick = () => { vid.muted = !vid.muted; };
+  vid.addEventListener('volumechange', () => { snd.textContent = vid.muted ? '🔇 בלי צליל' : '🔊 עם צליל'; });
+  vid.addEventListener('play', () => play.textContent = '⏸ עצירה');
+  vid.addEventListener('pause', () => play.textContent = '▶ ניגון');
+  vid.addEventListener('ended', () => play.textContent = '▶ ניגון');
+  vid.addEventListener('timeupdate', () => { if (vid.duration) seek.value = Math.round(vid.currentTime / vid.duration * 1000); });
+  seek.addEventListener('input', () => { if (vid.duration) vid.currentTime = seek.value / 1000 * vid.duration; });
+}
+
+/* ---------------- framing box: format, fit, zoom, position (shared by both video tools) ---------------- */
+const FMTS = { '9:16': [1080, 1920], '4:5': [1080, 1350], '1:1': [1080, 1080], '16:9': [1920, 1080] };
+function framingBox(p, { formats, fmt, onChange, wrap }) {
+  const host = $(p + 'Frame');
+  host.innerHTML = `<h2>גודל ומיקום הסרטון</h2>
+    ${formats ? `<p class="small">הפורמט של הסרטון המוכן</p><div class="seg" id="${p}Fmt">${formats.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${v === fmt}">${t}</button>`).join('')}</div>` : ''}
+    <label>התאמה למסגרת<select id="${p}Fit"><option value="cover">ממלא את כל המסך (חותך שוליים)</option><option value="contain">כולו בפנים (פסים שחורים)</option></select></label>
+    <label>הגדלה / הקטנה<div class="rng"><input type="range" id="${p}Zoom" min="50" max="300" step="5" value="100"><span id="${p}ZoomV"></span></div></label>
+    <label>הזזה לצדדים<div class="rng"><input type="range" class="ltr" id="${p}X" min="-100" max="100" step="1" value="0"><span id="${p}XV"></span></div></label>
+    <label>הזזה למעלה ולמטה<div class="rng"><input type="range" class="ltr" id="${p}Y" min="-100" max="100" step="1" value="0"><span id="${p}YV"></span></div></label>
+    <div class="row"><span class="small">אפשר גם לגרור את הסרטון בתצוגה המקדימה.</span><button class="btn sm" type="button" id="${p}Rst">איפוס</button></div>`;
+  const F = { fmt, fit: 'cover', zoom: 1, x: 0, y: 0 };
+  const q = id => $(p + id);
+  const show = () => {
+    q('Fit').value = F.fit; q('Zoom').value = Math.round(F.zoom * 100); q('X').value = Math.round(F.x * 100); q('Y').value = Math.round(F.y * 100);
+    q('ZoomV').textContent = Math.round(F.zoom * 100) + '%'; q('XV').textContent = '\u2066' + Math.round(F.x * 100) + '\u2069'; q('YV').textContent = '\u2066' + Math.round(F.y * 100) + '\u2069';
+  };
+  const read = () => { F.fit = q('Fit').value; F.zoom = +q('Zoom').value / 100; F.x = +q('X').value / 100; F.y = +q('Y').value / 100; show(); onChange(); };
+  ['Fit', 'Zoom', 'X', 'Y'].forEach(id => q(id).addEventListener('input', read));
+  q('Fit').addEventListener('change', read);
+  q('Rst').onclick = () => { Object.assign(F, { zoom: 1, x: 0, y: 0 }); show(); onChange(); };
+  if (formats) q('Fmt').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    [...q('Fmt').children].forEach(x => x.setAttribute('aria-pressed', x === b));
+    F.fmt = b.dataset.v; onChange('fmt');
+  });
+  // drag the video in the preview to move it
+  let drag = null;
+  wrap.style.touchAction = 'none';
+  wrap.addEventListener('pointerdown', e => {
+    if (F.locked || !wrap.querySelector('video').currentSrc) return;
+    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: F.x, y: F.y, r: wrap.getBoundingClientRect() };
+    wrap.setPointerCapture(e.pointerId); wrap.style.cursor = 'grabbing';
+  });
+  wrap.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    F.x = clamp(drag.x + 2 * (e.clientX - drag.sx) / drag.r.width, -1, 1);
+    F.y = clamp(drag.y + 2 * (e.clientY - drag.sy) / drag.r.height, -1, 1);
+    show(); onChange();
+  });
+  const end = e => { if (drag && e.pointerId === drag.id) { drag = null; wrap.style.cursor = ''; } };
+  wrap.addEventListener('pointerup', end); wrap.addEventListener('pointercancel', end);
+  F.frame = () => ({ fit: F.fit, zoom: F.zoom, x: F.x, y: F.y });
+  F.lock = on => { F.locked = on; host.querySelectorAll('input,select,button').forEach(el => el.disabled = on); };
+  show();
+  return F;
+}
+// Puts the preview <video> where the export will draw it.
+function placeVideo(vid, W, H, fr) {
+  if (!vid.videoWidth) return;
+  const [x, y, w, h] = place(vid.videoWidth, vid.videoHeight, W, H, fr);
+  Object.assign(vid.style, { inset: 'auto', left: x / W * 100 + '%', top: y / H * 100 + '%', width: w / W * 100 + '%', height: h / H * 100 + '%', objectFit: 'fill' });
+}
+
 /* ---------------- music box (shared by both video tools) ---------------- */
 const isAudio = f => f && (/^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i.test(f.name));
 function musicFor(M) {
@@ -431,7 +516,7 @@ const LS = {
   close: { on: true, title: 'תודה שצפיתם!', sub: 'נתראה בשיעור הבא', secs: 4 },
   look: { style: 'card', scheme: 'light', font: 'Heebo' },
   mark: { on: true, corner: 'tr', size: .16, op: .9 },
-  music: null
+  music: null, frame: null
 };
 function lessonDraw(c, t, dur, W, H, S = LS) {
   const f = .5, o = S.open, z = S.close;
@@ -461,14 +546,22 @@ function lessonUI() {
     if (!isVideo(f)) { say('זה לא נראה כמו קובץ וידאו.'); return; }
     if (vid.src) URL.revokeObjectURL(vid.src);
     LS.file = f; vid.src = URL.createObjectURL(f); vid.muted = true;
-    $('lsEmpty').hidden = true; $('lsInfo').lastChild.textContent = f.name;
+    $('lsEmpty').hidden = true; $('lsCtl').hidden = false; $('lsInfo').lastChild.textContent = f.name;
     $('lsGo').disabled = true;
   };
-  vid.addEventListener('loadedmetadata', () => {
-    [LS.W, LS.H] = srcSize(vid.videoWidth, vid.videoHeight);
-    fitBox(wrap, LS.W, LS.H); $('lsGo').disabled = false;
-    $('lsInfo').lastChild.textContent = `${fmtTime(vid.duration)} · ${LS.W}×${LS.H}`;
+  const outSize = (w, h) => LS.frame.fmt === 'orig' ? srcSize(w, h) : FMTS[LS.frame.fmt];
+  const layout = () => {
+    if (!vid.videoWidth) return;
+    [LS.W, LS.H] = outSize(vid.videoWidth, vid.videoHeight);
+    fitBox(wrap, LS.W, LS.H); placeVideo(vid, LS.W, LS.H, LS.frame.frame());
+    $('lsInfo').lastChild.textContent = `${fmtTime(vid.duration)} · \u2066${LS.W}×${LS.H}\u2069`;
+  };
+  LS.frame = framingBox('ls', {
+    wrap, fmt: 'orig', onChange: layout,
+    formats: [['orig', 'כמו המקור'], ['9:16', '9:16'], ['4:5', '4:5'], ['1:1', '1:1'], ['16:9', '16:9']]
   });
+  playerControls('ls', vid);
+  vid.addEventListener('loadedmetadata', () => { layout(); $('lsGo').disabled = false; });
   vid.addEventListener('error', () => { if (LS.file) { say('הדפדפן לא מצליח לפתוח את הסרטון הזה. נסו קובץ MP4.'); $('lsGo').disabled = true; } });
   $('lsFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) setVideo(f); e.target.value = ''; });
   $('lsLogo').addEventListener('change', async e => {
@@ -481,7 +574,7 @@ function lessonUI() {
     if (!lib.length) { say('עוד לא העליתם לוגו במחולל הגרידים.'); return; }
     LS.logo = await loadImg(lib[lib.length - 1].src); $('lsLogoName').textContent = 'הלוגו מהמחולל';
   };
-  new ResizeObserver(() => LS.file && fitBox(wrap, LS.W, LS.H)).observe(wrap.parentElement);
+  new ResizeObserver(() => requestAnimationFrame(() => LS.file && layout())).observe(wrap.parentElement);
   const loop = () => {
     if (!$('t-lesson').hidden && LS.file) { const c = sizeCanvas(cv, LS.W, LS.H); lessonDraw(c, vid.currentTime || 0, vid.duration || 0, LS.W, LS.H); }
     requestAnimationFrame(loop);
@@ -490,7 +583,7 @@ function lessonUI() {
   loop(); sync();
   exporter({
     go: $('lsGo'), stop: $('lsStop'), prog: $('lsProg'), status: $('lsStatus'),
-    lock: on => { $('lsFileL').classList.toggle('dis', on); $('lsFile').disabled = on; LS.music.lock(on); if (on) vid.pause(); },
+    lock: on => { $('lsFileL').classList.toggle('dis', on); $('lsFile').disabled = on; LS.music.lock(on); LS.frame.lock(on); if (on) vid.pause(); },
     name: () => (LS.file.name.replace(/\.[^.]+$/, '') || 'lesson') + '-edited',
     build: () => {
       if (!LS.file) { say('העלו קודם סרטון.'); return null; }
@@ -499,7 +592,7 @@ function lessonUI() {
       // a frozen copy: changing the fields during the export does not change the video
       const S = { open: { ...LS.open }, close: { ...LS.close }, look: { ...LS.look }, mark: { ...LS.mark }, logo: LS.logo };
       return {
-        file: LS.file, fit: 'fill', size: (w, h) => srcSize(w, h), music: musicFor(LS.music),
+        file: LS.file, frame: LS.frame.frame(), size: (fmt => (w, h) => fmt === 'orig' ? srcSize(w, h) : FMTS[fmt])(LS.frame.fmt), music: musicFor(LS.music),
         draw: (c, t, dur, W, H) => lessonDraw(c, t, dur, W, H, S),
         fonts: [`900 70px "${S.look.font}"`, '500 40px Heebo', '900 70px Heebo']
       };
@@ -508,7 +601,7 @@ function lessonUI() {
 }
 
 /* ---------------- tool: video + grid ---------------- */
-const GV = { file: null, src: 'gen', png: null, gridCv: null, W: 1080, H: 1920, music: null };
+const GV = { file: null, src: 'gen', png: null, gridCv: null, W: 1080, H: 1920, music: null, frame: null };
 function gvGrid() {
   // Renders the grid once at output size.
   const g = GS();
@@ -526,8 +619,10 @@ function gvUI() {
   const redraw = () => {
     gvGrid(); fitBox(wrap, GV.W, GV.H);
     const c = sizeCanvas(cv, GV.W, GV.H); gvDraw(c, 0, 0, GV.W, GV.H);
-    vid.style.objectFit = $('gvFit').value;
-    $('gvInfo').lastChild.textContent = `${GV.W}×${GV.H}` + (GV.src === 'gen' ? ` · ${GS()?.st?.fmt || ''}` : '');
+    placeVideo(vid, GV.W, GV.H, GV.frame.frame());
+    $('gvFrameFmt').hidden = GV.src !== 'gen';
+    const f = GS()?.st?.fmt; if (f) [...$('gvFmt').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.v === f));
+    $('gvInfo').lastChild.textContent = `\u2066${GV.W}×${GV.H}\u2069` + (GV.src === 'gen' ? ` · \u2066${GS()?.st?.fmt || ''}\u2069` : '');
     $('gvGo').disabled = !GV.file || (GV.src === 'png' && !GV.png);
   };
   GV.redraw = redraw;
@@ -536,7 +631,17 @@ function gvUI() {
     [...$('gvSrc').children].forEach(x => x.setAttribute('aria-pressed', x === b));
     GV.src = b.dataset.v; $('gvPngBox').hidden = GV.src !== 'png'; $('gvGenBox').hidden = GV.src !== 'gen'; redraw();
   });
-  $('gvFit').addEventListener('change', redraw);
+  GV.frame = framingBox('gv', {
+    wrap, fmt: GS()?.st?.fmt || '9:16',
+    formats: Object.keys(FMTS).map(k => [k, k]),
+    onChange: what => {
+      // the format belongs to the grid: change it in the generator too
+      if (what === 'fmt') { const b = document.querySelector(`#fmt button[data-v="${GV.frame.fmt}"]`); if (b) b.click(); }
+      redraw();
+    }
+  });
+  { const seg = $('gvFmt'), note = document.createElement('div'); note.id = 'gvFrameFmt'; seg.previousElementSibling.before(note); note.append(seg.previousElementSibling, seg); }
+  vid.addEventListener('loadedmetadata', redraw);
   $('gvEdit').onclick = () => window.STUDIO.show('grid');
   $('gvPng').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -549,28 +654,22 @@ function gvUI() {
     GV.file = f; vid.src = URL.createObjectURL(f); vid.muted = true; vid.hidden = false; $('gvEmpty').hidden = true; $('gvCtl').hidden = false; redraw();
   };
   // simple controls under the preview (the grid covers the video's own controls)
-  $('gvPlay').onclick = () => { if (!GV.file) return; vid.paused ? vid.play().catch(() => { }) : vid.pause(); };
-  $('gvSnd').onclick = () => { vid.muted = !vid.muted; };
-  vid.addEventListener('volumechange', () => { $('gvSnd').textContent = vid.muted ? '🔇 בלי צליל' : '🔊 עם צליל'; });
-  vid.addEventListener('play', () => $('gvPlay').textContent = '⏸ עצירה');
-  vid.addEventListener('pause', () => $('gvPlay').textContent = '▶ ניגון');
-  vid.addEventListener('timeupdate', () => { if (vid.duration) $('gvSeek').value = Math.round(vid.currentTime / vid.duration * 1000); });
-  $('gvSeek').addEventListener('input', e => { if (vid.duration) vid.currentTime = e.target.value / 1000 * vid.duration; });
+  playerControls('gv', vid);
   GV.setVideo = setVideo;
   vid.addEventListener('error', () => { if (GV.file) { say('הדפדפן לא מצליח לפתוח את הסרטון הזה. נסו קובץ MP4.'); $('gvGo').disabled = true; } });
   $('gvFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) setVideo(f); e.target.value = ''; });
   GV.music = musicBox('gv', vid);
-  new ResizeObserver(() => !$('t-gv').hidden && redraw()).observe(wrap.parentElement);
+  new ResizeObserver(() => requestAnimationFrame(() => !$('t-gv').hidden && redraw())).observe(wrap.parentElement);
   exporter({
     go: $('gvGo'), stop: $('gvStop'), prog: $('gvProg'), status: $('gvStatus'),
-    lock: on => { $('gvFile').disabled = on; GV.music.lock(on); if (on) vid.pause(); },
+    lock: on => { $('gvFile').disabled = on; GV.music.lock(on); GV.frame.lock(on); if (on) vid.pause(); },
     name: () => (GV.file.name.replace(/\.[^.]+$/, '') || 'video') + '-grid',
     build: () => {
       if (!GV.file) { say('העלו קודם סרטון.'); return null; }
       if (GV.src === 'png' && !GV.png) { say('העלו קודם קובץ גריד.'); return null; }
       if (GV.music.loading) { say('המוזיקה עוד נטענת, רגע.'); return null; }
       const grid = gvGrid(), W = GV.W, H = GV.H; // this canvas is not replaced during the export
-      return { file: GV.file, fit: $('gvFit').value, size: () => [W, H], music: musicFor(GV.music), draw: (c, t, dur, w, h) => c.drawImage(grid, 0, 0, w, h) };
+      return { file: GV.file, frame: GV.frame.frame(), size: () => [W, H], music: musicFor(GV.music), draw: (c, t, dur, w, h) => c.drawImage(grid, 0, 0, w, h) };
     }
   });
 }

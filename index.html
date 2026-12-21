@@ -158,6 +158,9 @@ input[type=range]{width:100%;accent-color:var(--y);min-height:30px}
 .vctl{display:flex;align-items:center;gap:10px;width:100%;max-width:520px}
 .vctl input{flex:1}
 .mu{display:grid;gap:12px}
+input[type=range].ltr{direction:ltr}
+#gvFrameFmt{display:grid;gap:8px}
+#gvFrameFmt[hidden]{display:none!important}
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:28px;padding:5px;border-radius:16px}
 .tools button{height:52px;font-size:15px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px}
 .tools button b{font-size:18px}
@@ -333,7 +336,8 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
   <main class="tool" id="t-lesson" hidden>
     <section class="card stage">
       <h3><span class="n">1</span> תצוגה מקדימה <span class="pill" id="lsInfo"><i></i>עוד לא הועלה סרטון</span></h3>
-      <div class="vstage"><div class="vbox" id="lsWrap"><video id="lsVid" controls muted playsinline preload="metadata"></video><canvas id="lsCv"></canvas><div class="empty" id="lsEmpty">העלו סרטון שיעור<br>כדי לראות כאן תצוגה מקדימה</div></div></div>
+      <div class="vstage"><div class="vbox" id="lsWrap"><video id="lsVid" muted playsinline preload="metadata"></video><canvas id="lsCv"></canvas><div class="empty" id="lsEmpty">העלו סרטון שיעור<br>כדי לראות כאן תצוגה מקדימה</div></div></div>
+      <div class="vctl" id="lsCtl" hidden><button class="btn sm" type="button" id="lsPlay" aria-label="ניגון">▶ ניגון</button><input type="range" id="lsSeek" min="0" max="1000" value="0" aria-label="מיקום בסרטון"><button class="btn sm" type="button" id="lsSnd">🔇 בלי צליל</button></div>
       <div class="row"><button class="btn sm" type="button" id="lsSeeA">לראות את הפתיחה</button><button class="btn sm" type="button" id="lsSeeB">לראות את הסיום</button></div>
     </section>
     <aside class="card"><div class="panes">
@@ -341,6 +345,7 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
         <label class="file" id="lsFileL">העלאת סרטון שיעור (MP4 / MOV)<input type="file" id="lsFile" accept="video/*"></label>
         <p class="small">הסרטון לא עולה לשום שרת: הכול קורה במחשב שלכם.</p>
       </div>
+      <div class="box" id="lsFrame"></div>
       <div class="box" id="lsOpenBox"><h2>כותרת פתיחה</h2>
         <label class="chk"><input type="checkbox" id="lsOpenOn" checked>להציג כותרת בתחילת הסרטון</label>
         <label>כותרת<input type="text" id="lsOpenT" value="שם השיעור"></label>
@@ -386,13 +391,13 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
     <aside class="card"><div class="panes">
       <div class="box"><h2>הסרטון</h2>
         <label class="file">העלאת סרטון (MP4 / MOV)<input type="file" id="gvFile" accept="video/*"></label>
-        <label>התאמת הסרטון לגריד<select id="gvFit"><option value="cover">ממלא את כל המסך (חותך שוליים)</option><option value="contain">כולו בפנים (פסים שחורים)</option></select></label>
       </div>
       <div class="box"><h2>הגריד</h2>
         <div class="seg" id="gvSrc"><button type="button" data-v="gen" aria-pressed="true">הגריד מהמחולל</button><button type="button" data-v="png" aria-pressed="false">קובץ PNG שלי</button></div>
         <div id="gvGenBox" class="row"><span class="small">משתמש בגריד שעיצבתם במחולל, בפורמט שבחרתם שם.</span><button class="btn sm" type="button" id="gvEdit">לעריכת הגריד</button></div>
         <div id="gvPngBox" hidden><label class="file">העלאת גריד PNG שקוף (למשל מקנבה)<input type="file" id="gvPng" accept="image/png,image/webp"></label><p class="small" id="gvPngName">עוד לא נבחר קובץ</p></div>
       </div>
+      <div class="box" id="gvFrame"></div>
       <div class="box" id="gvMusic"></div>
       <div class="box"><h2>ייצוא</h2>
         <button class="btn go" type="button" id="gvGo" disabled>ייצוא סרטון עם הגריד (MP4)</button>
