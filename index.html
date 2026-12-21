@@ -181,7 +181,7 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
     <div class="sys">
       
       <span class="pill ok" id="pSave"><i></i>נשמר בדפדפן</span>
-      <span class="pill wait" id="pFmt" dir="ltr"><i></i>9:16 · 1080×1920</span>
+      
     </div>
   </div>
 
@@ -210,7 +210,7 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
           <option value="none">בלי סימון</option>
         </select>
       </div>
-      <div class="vf"><i></i><i></i><i></i><i></i><span class="hud fm" id="hudFmt">9:16</span><div class="wrap" id="wrap"><video id="vid" muted loop playsinline hidden></video><canvas id="cv" width="1080" height="1920" aria-label="תצוגה מקדימה של הגריד"></canvas></div></div>
+      <div class="vf"><i></i><i></i><i></i><i></i><div class="wrap" id="wrap"><video id="vid" muted loop playsinline hidden></video><canvas id="cv" width="1080" height="1920" aria-label="תצוגה מקדימה של הגריד"></canvas></div></div>
       <div class="keys"><span><kbd>גרירה</kbd>הזזה</span><span><kbd>פינות</kbd>גודל</span><span><kbd>●</kbd>סיבוב</span><span><kbd>דאבל קליק</kbd>עריכת טקסט</span><span><kbd>Del</kbd>מחיקה</span><span><kbd>Ctrl D</kbd>שכפול</span><span><kbd>Ctrl Z</kbd>ביטול</span></div>
     </section>
 
@@ -278,6 +278,10 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
             <option value="green">ירוק כרומה</option>
             <option value="color">צבע אחיד</option>
           </select></label>
+          <label>איכות<select id="qual">
+            <option value="2" selected>גבוהה, פי 2 (הכי חד, מומלץ)</option>
+            <option value="1">רגילה (1080 פיקסל)</option>
+          </select></label>
           <div class="row" id="bgcrow"><span class="small">צבע:</span><input type="color" id="bgc"></div>
           <button class="btn go" type="button" id="png2"><svg class="i"><use href="#i-dl"/></svg>הורדת PNG בפורמט הנוכחי</button>
           <button class="btn" type="button" id="zip">כל ארבעת הפורמטים ב-ZIP</button>
@@ -337,6 +341,13 @@ const libSrc=k=>(st.lib.find(l=>l.k===k)||st.lib[0]||{src:LOGO}).src;
 const autoSrc=L=>L.src||LOGO;
 const img=src=>{if(!imgs[src]){const i=new Image();i.onload=()=>{req();thumbs()};i.src=src;imgs[src]=i}return imgs[src]};
 const dims=()=>FMT[st.fmt];
+const fitCache=new Map();
+function fitImg(im,tw){ // step-down resize so big logos stay sharp when made small
+  let cw=im.naturalWidth;if(!tw||cw<=tw*2)return im;
+  const key=im.src.length+':'+im.src.slice(-40)+':'+Math.round(tw);if(fitCache.has(key))return fitCache.get(key);
+  let src=im,ch=im.naturalHeight;
+  while(cw>tw*2){const n=document.createElement('canvas');n.width=Math.max(1,Math.round(cw/2));n.height=Math.max(1,Math.round(ch/2));const x=n.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(src,0,0,n.width,n.height);src=n;cw=n.width;ch=n.height}
+  if(fitCache.size>60)fitCache.clear();fitCache.set(key,src);return src}
 const U=(W,H)=>Math.min(W,H)/1080;
 const cur=()=>st.layers.find(l=>l.id===sel);
 
@@ -449,7 +460,7 @@ function drawLayer(c,L,W,H,u){
   else if(L.type==='shape'){shapePath(c,L.shape,w,h,(L.radius||0)*u,u);if(L.fill){c.fillStyle=col(L.fill);c.fill()}if(L.stroke&&L.sw){c.strokeStyle=col(L.stroke);c.lineWidth=L.sw*u;c.stroke()}}
   else if(L.type==='hole'){rr(c,-w/2,-h/2,w,h,(L.radius||0)*u);c.globalCompositeOperation='destination-out';c.globalAlpha=1;c.fill();c.globalCompositeOperation='source-over';if(L.stroke&&L.sw){c.strokeStyle=col(L.stroke);c.lineWidth=L.sw*u;c.stroke()}}
   else if(L.type==='text')drawText(c,L,w,h,u);
-  else if(L.type==='image'){const im=img(autoSrc(L));if(im.naturalWidth)c.drawImage(im,-w/2,-h/2,w,h)}
+  else if(L.type==='image'){const im=img(autoSrc(L));if(im.naturalWidth){c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(fitImg(im,w*Math.abs(c.getTransform().a||1)),-w/2,-h/2,w,h)}}
   else if(L.type==='lower')drawLower(c,L,w,h,u);
   c.restore();
 }
@@ -458,10 +469,10 @@ function renderDesign(c,layers,W,H,k=1){
   c.canvas.width=Math.round(W*k);c.canvas.height=Math.round(H*k);c.setTransform(k,0,0,k,0,0);c.clearRect(0,0,W,H);
   const u=U(W,H);layers.forEach(L=>{if(!L.hidden)drawLayer(c,L,W,H,u)});
 }
-function compose(c,W,H){ // final export image with background
-  const d=document.createElement('canvas').getContext('2d');renderDesign(d,st.layers,W,H);
-  c.canvas.width=W;c.canvas.height=H;c.clearRect(0,0,W,H);
-  if(st.bg!=='clear'){c.fillStyle=st.bg==='green'?'#00ff00':st.bgc;c.fillRect(0,0,W,H)}
+function compose(c,W,H,k=1){ // final export image with background
+  const d=document.createElement('canvas').getContext('2d');renderDesign(d,st.layers,W,H,k);
+  c.canvas.width=Math.round(W*k);c.canvas.height=Math.round(H*k);c.clearRect(0,0,c.canvas.width,c.canvas.height);
+  if(st.bg!=='clear'){c.fillStyle=st.bg==='green'?'#00ff00':st.bgc;c.fillRect(0,0,c.canvas.width,c.canvas.height)}
   c.drawImage(d.canvas,0,0);
 }
 
@@ -517,7 +528,7 @@ function ui(){
   $('bcol').innerHTML=TOK.map(([t,n])=>`<label style="justify-items:center">${n}<input type="color" data-b="${t.slice(1)}" value="${esc(B[t.slice(1)])}"></label>`).join('');
   for(const [id,k] of [['bfont','font'],['bhandle','handle'],['bsig','sig'],['btitle','title']])if(document.activeElement!==$(id))$(id).value=B[k];
   $('lib').innerHTML=st.lib.map((l,i)=>`<button type="button" data-i="${i}" aria-label="הוספת לוגו ${i+1}"${l.k==='relW'?' style="background:#333"':''}><img alt="" src="${esc(l.src)}"></button>`).join('');
-  const [W,H]=dims();$('pFmt').lastChild.textContent=`${st.fmt} · ${W}×${H}`;$('hudFmt').textContent=`${st.fmt} · ${W}×${H}`;
+  const [W,H]=dims();
   savesUI();
 }
 
@@ -685,30 +696,31 @@ addEventListener('keydown',e=>{
 
 /* ---------- export ---------- */
 let mt=0;function msg(t){const m=$('msg');m.textContent=t;m.classList.add('on');clearTimeout(mt);mt=setTimeout(()=>m.classList.remove('on'),2600)}
-const fname=(ext,f=st.fmt)=>`grid-${f.replace(':','x')}${st.bg==='green'?'-green':''}.${ext}`;
+const fname=(ext,f=st.fmt)=>`grid-${f.replace(':','x')}${ext==='png'&&qk()>1?'-HD':''}${st.bg==='green'?'-green':''}.${ext}`;
 async function give(blob,name){
   if(dl){try{await dl.save({filename:name,data:blob});msg('הקובץ נשמר: '+name)}catch(err){msg(err&&err.code==='declined'?'ההורדה בוטלה.':'לא הצלחתי לשמור כאן. נסו לפתוח את הדף בדפדפן במחשב.')}}
   else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();msg('ההורדה התחילה: '+name)}
 }
 const toBlob=(c,t='image/png')=>new Promise(r=>c.toBlob(r,t));
 $('png2').onclick=()=>$('png').click();
-$('png').onclick=async()=>{const [W,H]=dims(),c=document.createElement('canvas').getContext('2d');compose(c,W,H);give(await toBlob(c.canvas),fname('png'))};
+const qk=()=>+($('qual')?.value||2);
+$('png').onclick=async()=>{await document.fonts.ready;const [W,H]=dims(),c=document.createElement('canvas').getContext('2d');compose(c,W,H,qk());give(await toBlob(c.canvas),fname('png'))};
 function loadZip(){return window.JSZip?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=ok;s.onerror=no;document.head.append(s)})}
 $('zip').onclick=async()=>{msg('מכין את כל הפורמטים…');try{await loadZip()}catch(e){msg('לא הצלחתי לטעון את ספריית ה-ZIP.');return}
-  const z=new JSZip(),keep=st.fmt;
-  for(const f of Object.keys(FMT)){st.fmt=f;const [W,H]=FMT[f],c=document.createElement('canvas').getContext('2d');compose(c,W,H);z.file(fname('png',f),await toBlob(c.canvas))}
+  await document.fonts.ready;const z=new JSZip(),keep=st.fmt;
+  for(const f of Object.keys(FMT)){st.fmt=f;const [W,H]=FMT[f],c=document.createElement('canvas').getContext('2d');compose(c,W,H,qk());z.file(fname('png',f),await toBlob(c.canvas))}
   st.fmt=keep;req();give(await z.generateAsync({type:'blob'}),'grids.zip')};
 $('vfit').onchange=e=>{vid.style.objectFit=e.target.value};
 $('vup').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;vid.src=URL.createObjectURL(f);vid.hidden=false;vid.muted=true;vid.play().catch(()=>{});$('vexp').disabled=false;req();msg('הסרטון מוצג מתחת לגריד.')});
 let actx,asrc,adest;
-$('vexp').onclick=async()=>{
+$('vexp').onclick=async()=>{await document.fonts.ready;
   if(!vid.src||!window.MediaRecorder){msg('הדפדפן הזה לא תומך בייצוא וידאו.');return}
   const [W,H]=dims(),out=document.createElement('canvas');out.width=W;out.height=H;const c=out.getContext('2d');
   const d=document.createElement('canvas').getContext('2d');renderDesign(d,st.layers,W,H);
   const stream=out.captureStream(30),tracks=[...stream.getVideoTracks()];
   try{if(!actx){actx=new AudioContext();asrc=actx.createMediaElementSource(vid);adest=actx.createMediaStreamDestination();asrc.connect(adest)}await actx.resume();tracks.push(...adest.stream.getAudioTracks())}catch(e){}
   const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
-  const rec=new MediaRecorder(new MediaStream(tracks),{mimeType:mime,videoBitsPerSecond:9e6}),parts=[];
+  const rec=new MediaRecorder(new MediaStream(tracks),{mimeType:mime,videoBitsPerSecond:2e7}),parts=[];
   rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
   const btn=$('vexp');btn.disabled=true;$('prog').hidden=false;const bar=$('prog').firstElementChild;
   vid.pause();vid.loop=false;vid.muted=false;vid.currentTime=0;await new Promise(r=>vid.addEventListener('seeked',r,{once:true}));
