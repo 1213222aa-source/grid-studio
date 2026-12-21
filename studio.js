@@ -22,75 +22,155 @@ function fmtTime(s) {
   return m ? `${m}:${String(r).padStart(2, '0')} דק'` : `${r} שנ'`;
 }
 
+/* ---------------- music mixing ---------------- */
+// M = { buf: AudioBuffer at 48 kHz, vol, orig, offset (s), loop, fade }
+const MUSIC_RATE = 48000;
+async function decodeMusic(file) {
+  const ab = await file.arrayBuffer();
+  // An offline context only decodes; nothing is played.
+  return await new OfflineAudioContext(2, 1, MUSIC_RATE).decodeAudioData(ab);
+}
+// Adds the music into planar channels (Float32Array per channel) that start at time t0.
+function mixMusic(planes, sr, t0, M, dur) {
+  if (!M || !M.buf || !M.vol) return;
+  const b = M.buf, len = b.length, r = b.sampleRate;
+  const src = [b.getChannelData(0), b.getChannelData(b.numberOfChannels > 1 ? 1 : 0)];
+  const off = Math.min(len - 1, Math.max(0, Math.round(M.offset * r))), L = len - off;
+  if (L <= 0) return;
+  const n = planes[0].length;
+  for (let i = 0; i < n; i++) {
+    const t = t0 + i / sr;
+    if (t < 0) continue;
+    let k = Math.round(t * r); // position inside the used part of the song
+    if (k >= L) { if (!M.loop) break; k %= L; }
+    let g = M.vol;
+    if (M.fade) g *= Math.min(1, t / 1.5) * Math.min(1, Math.max(0, (dur - t) / 2));
+    if (!g) continue;
+    const a = src[0][off + k] * g, z = src[1][off + k] * g;
+    planes[0][i] += a;
+    for (let ch = 1; ch < planes.length; ch++) planes[ch][i] += z;
+  }
+}
+const clip = planes => planes.forEach(p => { for (let i = 0; i < p.length; i++) p[i] = p[i] > 1 ? 1 : p[i] < -1 ? -1 : p[i]; });
+const joinPlanes = planes => { const n = planes[0].length, out = new Float32Array(n * planes.length); planes.forEach((p, i) => out.set(p, i * n)); return out; };
+
 /* ---------------- the engine ---------------- */
 // draw(ctx, t, dur, W, H) paints the overlay for time t (seconds) on top of the already-drawn video frame.
-// size(srcW, srcH) returns [W, H] of the output. fit: 'fill' | 'cover' | 'contain'.
+// size(srcW, srcH) returns [W, H] of the output. fit: 'fill' | 'cover' | 'contain'. music: M or null.
 async function fastOK() {
   return typeof VideoEncoder === 'function' && typeof VideoDecoder === 'function' && typeof OffscreenCanvas === 'function';
 }
+const canceled = () => Object.assign(new Error('בוטל'), { canceled: true });
 
-async function renderFast({ file, size, fit, draw, onProgress, signal }) {
+async function renderFast({ file, size, fit, draw, music, onProgress, signal }) {
   const MB = await loadMB();
   const input = new MB.Input({ source: new MB.BlobSource(file), formats: MB.ALL_FORMATS });
+  let conv = null, output = null, extra = null;
+  const quiet = f => { try { const p = f(); p && p.catch && p.catch(() => { }); } catch (e) { } };
+  const stop = () => { quiet(() => conv && conv.cancel()); if (extra) quiet(() => output.cancel()); };
+  signal.addEventListener('abort', stop, { once: true });
   try {
     const vt = await input.getPrimaryVideoTrack();
     if (!vt) throw Object.assign(new Error('בקובץ הזה אין וידאו.'), { final: true });
-    if (!(await vt.canDecode())) throw new Error('decode');
+    if (!(await vt.canDecode())) throw new Error('video decode not supported');
     const dur = await input.computeDuration();
     const [W, H] = size(vt.displayWidth, vt.displayHeight);
     const codec = await MB.getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'], { width: W, height: H });
-    if (!codec) throw new Error('encode');
+    if (!codec) throw new Error('video encode not supported');
     const at = await input.getPrimaryAudioTrack();
-    const aac = at ? await MB.canEncodeAudio('aac') : false;
-    const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new MB.BufferTarget() });
+    if (at && !(await at.canDecode())) throw new Error('audio decode not supported');
+    const acodec = (await MB.canEncodeAudio('aac')) ? 'aac' : (await MB.canEncodeAudio('opus')) ? 'opus' : null;
+    if ((at || music) && !acodec) throw new Error('audio encode not supported');
+    output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new MB.BufferTarget() });
     const cv = new OffscreenCanvas(W, H), c = cv.getContext('2d');
-    const conv = await MB.Conversion.init({
-      input, output, tracks: 'primary', showWarnings: false,
-      video: {
-        width: W, height: H, fit, codec, quality: MB.QUALITY_HIGH, forceTranscode: true,
-        processedWidth: W, processedHeight: H,
+    const video = {
+      width: W, height: H, fit, codec, quality: MB.QUALITY_HIGH, forceTranscode: true,
+      processedWidth: W, processedHeight: H,
+      process: s => {
+        c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
+        c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+        s.draw(c, 0, 0, W, H);
+        draw(c, s.timestamp, dur, W, H);
+        return new MB.VideoSample(cv, { timestamp: s.timestamp, duration: s.duration });
+      }
+    };
+    let audio;
+    if (!music) audio = acodec === 'aac' ? { codec: 'aac' } : { codec: acodec };
+    else if (at) {
+      // mix the music into the video's own sound, sample block by sample block
+      audio = {
+        codec: acodec, quality: MB.QUALITY_HIGH, numberOfChannels: 2, sampleRate: MUSIC_RATE, forceTranscode: true,
+        processedNumberOfChannels: 2, processedSampleRate: MUSIC_RATE,
         process: s => {
-          c.setTransform(1, 0, 0, 1, 0, 0);
-          c.globalAlpha = 1;
-          c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
-          s.draw(c, 0, 0, W, H);
-          draw(c, s.timestamp, dur, W, H);
-          return new MB.VideoSample(cv, { timestamp: s.timestamp, duration: s.duration });
+          const n = s.numberOfFrames, chs = s.numberOfChannels, planes = [];
+          for (let ch = 0; ch < chs; ch++) { const p = new Float32Array(n); s.copyTo(p, { planeIndex: ch, format: 'f32-planar' }); if (music.orig !== 1) for (let i = 0; i < n; i++) p[i] *= music.orig; planes.push(p); }
+          mixMusic(planes, s.sampleRate, s.timestamp, music, dur); clip(planes);
+          return new MB.AudioSample({ data: joinPlanes(planes), format: 'f32-planar', numberOfChannels: chs, sampleRate: s.sampleRate, timestamp: s.timestamp });
         }
-      },
-      audio: aac ? { codec: 'aac' } : {}
-    });
-    if (!conv.isValid) throw new Error('invalid');
+      };
+    } else {
+      // the video has no sound: the music becomes its sound track
+      audio = { discard: true };
+      extra = new MB.AudioSampleSource({ codec: acodec, quality: MB.QUALITY_HIGH });
+    }
+    conv = await MB.Conversion.init({ input, output, tracks: 'primary', showWarnings: false, video, audio, composable: !!extra });
+    if (!conv.isValid) throw new Error('conversion not valid');
+    if (at && !extra && !conv.utilizedTracks.some(t => t.type === 'audio')) throw new Error('audio track would be lost');
     conv.onProgress = p => onProgress(p);
-    const stop = () => conv.cancel();
-    signal.addEventListener('abort', stop, { once: true });
-    try { await conv.execute(); } finally { signal.removeEventListener('abort', stop); }
-    if (signal.aborted) throw Object.assign(new Error('בוטל'), { canceled: true });
-    return { blob: new Blob([output.target.buffer], { type: 'video/mp4' }), ext: 'mp4', W, H, dur, audio: !!at };
+    if (signal.aborted) throw canceled();
+    if (!extra) await conv.execute();
+    else {
+      output.addAudioTrack(extra);
+      await output.start();
+      const feed = async () => {
+        const block = 0.5, n = Math.round(block * MUSIC_RATE);
+        for (let t = 0; t < dur && !signal.aborted; t += block) {
+          const len = Math.min(n, Math.round((dur - t) * MUSIC_RATE)); if (len <= 0) break;
+          const planes = [new Float32Array(len), new Float32Array(len)];
+          mixMusic(planes, MUSIC_RATE, t, music, dur); clip(planes);
+          await extra.add(new MB.AudioSample({ data: joinPlanes(planes), format: 'f32-planar', numberOfChannels: 2, sampleRate: MUSIC_RATE, timestamp: t }));
+        }
+        extra.close();
+      };
+      await Promise.all([conv.execute(), feed()]);
+      if (signal.aborted) throw canceled();
+      await output.finalize();
+    }
+    if (signal.aborted) throw canceled();
+    return { blob: new Blob([output.target.buffer], { type: 'video/mp4' }), ext: 'mp4', W, H, dur };
   } catch (e) {
-    if (signal.aborted || (e && e.name === 'ConversionCanceledError')) throw Object.assign(new Error('בוטל'), { canceled: true });
+    if (signal.aborted || (e && e.name === 'ConversionCanceledError')) throw canceled();
     throw e;
   } finally {
+    signal.removeEventListener('abort', stop);
     try { input.dispose(); } catch (e) { }
   }
 }
 
 // Fallback: play the video (silently: the sound only goes into the recording) and record the canvas.
-async function renderRealtime({ file, size, fit, draw, onProgress, signal }) {
+async function renderRealtime({ file, size, fit, draw, music, onProgress, signal }) {
   if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) throw Object.assign(new Error('הדפדפן הזה לא יכול לייצא וידאו. נסו כרום או אדג׳ במחשב.'), { final: true });
   const v = document.createElement('video');
   const url = URL.createObjectURL(file);
   v.src = url; v.playsInline = true; v.muted = true; v.preload = 'auto';
   await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(Object.assign(new Error('לא הצלחתי לפתוח את הסרטון.'), { final: true })); });
-  const [W, H] = size(v.videoWidth, v.videoHeight), dur = v.duration;
+  const [W, H] = size(v.videoWidth, v.videoHeight), dur = isFinite(v.duration) ? v.duration : 0;
   const out = document.createElement('canvas'); out.width = W; out.height = H;
   const c = out.getContext('2d');
   const tracks = [...out.captureStream(30).getVideoTracks()];
-  let actx = null;
+  let actx = null, mnode = null, mgain = null;
   try {
     actx = new AudioContext();
-    const src = actx.createMediaElementSource(v), dest = actx.createMediaStreamDestination();
-    src.connect(dest); // not connected to the speakers: nothing is heard
+    const dest = actx.createMediaStreamDestination(); // not connected to the speakers: nothing is heard
+    const src = actx.createMediaElementSource(v), og = actx.createGain();
+    og.gain.value = music ? music.orig : 1;
+    src.connect(og); og.connect(dest);
+    if (music && music.buf) {
+      mnode = actx.createBufferSource(); mnode.buffer = music.buf;
+      mnode.loop = !!music.loop; mnode.loopStart = Math.min(music.offset, music.buf.duration - .05); mnode.loopEnd = music.buf.duration;
+      mgain = actx.createGain(); mgain.gain.value = music.fade ? 0 : music.vol;
+      mnode.connect(mgain); mgain.connect(dest);
+    }
     await actx.resume();
     const at = dest.stream.getAudioTracks();
     if (at.length) { tracks.push(...at); v.muted = false; }
@@ -105,7 +185,7 @@ async function renderRealtime({ file, size, fit, draw, onProgress, signal }) {
     if (fit === 'fill') c.drawImage(v, 0, 0, W, H);
     else { const k = fit === 'cover' ? Math.max(W / vw, H / vh) : Math.min(W / vw, H / vh); c.drawImage(v, (W - vw * k) / 2, (H - vh * k) / 2, vw * k, vh * k); }
     draw(c, v.currentTime, dur, W, H);
-    onProgress(clamp(v.currentTime / dur));
+    onProgress(dur ? clamp(v.currentTime / dur) : 0);
   };
   v.currentTime = 0; await new Promise(r => v.addEventListener('seeked', r, { once: true }));
   let on = true;
@@ -116,6 +196,11 @@ async function renderRealtime({ file, size, fit, draw, onProgress, signal }) {
   try {
     try { await v.play(); }
     catch (e) { v.muted = true; await v.play(); } // a browser that blocks playback with sound: export without it
+    if (mnode) {
+      const now = actx.currentTime;
+      mnode.start(now, Math.min(music.offset, music.buf.duration - .05));
+      if (music.fade && dur) { const g = mgain.gain; g.setValueAtTime(0, now); g.linearRampToValueAtTime(music.vol, now + 1.5); g.setValueAtTime(music.vol, now + Math.max(1.5, dur - 2)); g.linearRampToValueAtTime(0, now + dur); }
+    }
     loop();
     await new Promise((ok, no) => {
       v.addEventListener('ended', ok, { once: true });
@@ -125,11 +210,12 @@ async function renderRealtime({ file, size, fit, draw, onProgress, signal }) {
     frame();
   } finally {
     on = false; clearInterval(tick); v.pause();
+    try { mnode && mnode.stop(); } catch (e) { }
     await new Promise(r => { rec.onstop = r; rec.state !== 'inactive' ? rec.stop() : r(); });
     try { actx && actx.close(); } catch (e) { }
     URL.revokeObjectURL(url); v.removeAttribute('src'); v.load();
   }
-  if (signal.aborted) throw Object.assign(new Error('בוטל'), { canceled: true });
+  if (signal.aborted) throw canceled();
   return { blob: new Blob(parts, { type: mime || 'video/webm' }), ext: /mp4/.test(mime) ? 'mp4' : 'webm', W, H, dur, realtime: true };
 }
 
@@ -144,7 +230,7 @@ async function renderVideo(opts) {
   } else opts.onMode && opts.onMode('realtime');
   return { ...(await renderRealtime(opts)), mode: 'realtime' };
 }
-window.STUDIO_ENGINE = { renderVideo, renderFast, renderRealtime };
+window.STUDIO_ENGINE = { renderVideo, renderFast, renderRealtime, decodeMusic };
 
 /* ---------------- shared export UI ---------------- */
 let busy = null;
@@ -156,14 +242,15 @@ function exporter({ go, stop, prog, status, lock, name, build }) {
     const o = build(); if (!o) return;
     const ac = new AbortController(); busy = ac;
     lock(true); go.disabled = true; stop.hidden = false; prog.hidden = false; bar.style.width = '0%';
-    const t0 = performance.now();
+    let t0 = performance.now();
     let mode = 'fast';
     status.textContent = 'מכין…';
     try {
+      await Promise.all((o.fonts || []).map(f => document.fonts.load(f, 'אבג').catch(() => { })));
       await document.fonts.ready;
       const r = await renderVideo({
         ...o, signal: ac.signal,
-        onMode: m => { mode = m; },
+        onMode: m => { mode = m; t0 = performance.now(); },
         onProgress: p => {
           bar.style.width = (p * 100).toFixed(1) + '%';
           const el = (performance.now() - t0) / 1000, left = p > .03 ? el / p - el : null;
@@ -267,19 +354,90 @@ const readURL = f => new Promise((ok, no) => { const r = new FileReader(); r.onl
 const isVideo = f => f && (/^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name));
 const isImage = f => f && (/^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|svg)$/i.test(f.name));
 
+/* ---------------- music box (shared by both video tools) ---------------- */
+const isAudio = f => f && (/^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i.test(f.name));
+function musicFor(M) {
+  if (!M || !M.buf) return null;
+  return { buf: M.buf, vol: M.vol, orig: M.orig, offset: M.offset, loop: M.loop, fade: M.fade };
+}
+function musicBox(p, vid) {
+  const host = $(p + 'Music');
+  host.innerHTML = `<h2>מוזיקה לסרטון</h2>
+    <label class="file" id="${p}MuL">העלאת שיר (MP3 / M4A / WAV)<input type="file" id="${p}MuF" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac"></label>
+    <div class="row"><span class="small" id="${p}MuN">עוד לא נבחר שיר</span><button class="btn sm" type="button" id="${p}MuX" hidden>הסרת השיר</button></div>
+    <div class="mu" id="${p}MuC" hidden>
+      <label>עוצמת המוזיקה<div class="rng"><input type="range" id="${p}MuV" min="0" max="100" step="1" value="35"><span id="${p}MuVv"></span></div></label>
+      <label>עוצמת הקול המקורי של הסרטון<div class="rng"><input type="range" id="${p}MuO" min="0" max="100" step="1" value="100"><span id="${p}MuOv"></span></div></label>
+      <label>להתחיל את השיר מהשנייה<div class="rng"><input type="range" id="${p}MuS" min="0" max="0" step="1" value="0"><span id="${p}MuSv"></span></div></label>
+      <label class="chk"><input type="checkbox" id="${p}MuLoop" checked>אם השיר קצר מהסרטון, להתחיל אותו שוב</label>
+      <label class="chk"><input type="checkbox" id="${p}MuFade" checked>כניסה ויציאה הדרגתיות של המוזיקה</label>
+      <p class="small">כדי לשמוע בתצוגה המקדימה, הפעילו צליל בנגן.</p>
+    </div>`;
+  const M = { file: null, buf: null, url: null, vol: .35, orig: 1, offset: 0, loop: true, fade: true, loading: false };
+  const au = new Audio(); au.preload = 'auto';
+  const q = id => $(p + id);
+  const read = () => {
+    M.vol = +q('MuV').value / 100; M.orig = +q('MuO').value / 100; M.offset = +q('MuS').value;
+    M.loop = q('MuLoop').checked; M.fade = q('MuFade').checked;
+    q('MuVv').textContent = q('MuV').value + '%'; q('MuOv').textContent = q('MuO').value + '%'; q('MuSv').textContent = fmtTime(M.offset);
+    sync(true);
+  };
+  // keeps the preview song in step with the preview video
+  const sync = force => {
+    if (!M.url) { if (!au.paused) au.pause(); vid.volume = 1; return; }
+    vid.volume = clamp(M.orig);
+    const t = vid.currentTime || 0, L = M.buf ? M.buf.duration - M.offset : 0, dur = vid.duration || 0;
+    let k = M.offset + t;
+    if (L > 0 && t >= L) { if (!M.loop) { au.pause(); return; } k = M.offset + (t % L); }
+    let g = M.vol;
+    if (M.fade && dur) g *= Math.min(1, t / 1.5) * clamp((dur - t) / 2);
+    au.volume = clamp(g); au.muted = vid.muted;
+    if (force || Math.abs(au.currentTime - k) > .3) { try { au.currentTime = k; } catch (e) { } }
+    if (!vid.paused && au.paused) au.play().catch(() => { });
+    if (vid.paused && !au.paused) au.pause();
+  };
+  ['play', 'pause', 'seeked', 'volumechange', 'timeupdate', 'ended'].forEach(ev => vid.addEventListener(ev, () => sync(ev === 'seeked' || ev === 'play')));
+  ['MuV', 'MuO', 'MuS', 'MuLoop', 'MuFade'].forEach(id => q(id).addEventListener('input', read));
+  const clear = () => {
+    au.pause(); if (M.url) URL.revokeObjectURL(M.url);
+    Object.assign(M, { file: null, buf: null, url: null }); au.removeAttribute('src'); au.load();
+    q('MuN').textContent = 'עוד לא נבחר שיר'; q('MuX').hidden = true; q('MuC').hidden = true; vid.volume = 1;
+  };
+  q('MuX').onclick = clear;
+  q('MuF').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (!isAudio(f)) { say('זה לא נראה כמו קובץ שמע.'); return; }
+    clear(); M.loading = true; q('MuN').textContent = 'טוען את השיר…';
+    try {
+      const buf = await decodeMusic(f);
+      if (!buf.duration) throw new Error('empty');
+      Object.assign(M, { file: f, buf, url: URL.createObjectURL(f) });
+      au.src = M.url;
+      q('MuS').max = Math.max(0, Math.floor(buf.duration) - 1); q('MuS').value = 0;
+      q('MuN').textContent = `\u2068${f.name}\u2069 · ${fmtTime(buf.duration)}`; q('MuX').hidden = false; q('MuC').hidden = false;
+      read();
+    } catch (err) { clear(); say('לא הצלחתי לפתוח את השיר. נסו קובץ MP3.'); }
+    finally { M.loading = false; }
+  });
+  M.lock = on => { q('MuF').disabled = on; q('MuL').classList.toggle('dis', on); q('MuX').disabled = on; };
+  read();
+  return M;
+}
+
 /* ---------------- tool: lesson video ---------------- */
 const LS = {
   file: null, W: 1080, H: 1920, logo: null,
   open: { on: true, title: 'שם השיעור', sub: 'שם המרצה · שם המוסד', secs: 4 },
   close: { on: true, title: 'תודה שצפיתם!', sub: 'נתראה בשיעור הבא', secs: 4 },
   look: { style: 'card', scheme: 'light', font: 'Heebo' },
-  mark: { on: true, corner: 'tr', size: .16, op: .9 }
+  mark: { on: true, corner: 'tr', size: .16, op: .9 },
+  music: null
 };
-function lessonDraw(c, t, dur, W, H) {
-  const f = .5, o = LS.open, z = LS.close;
-  if (o.on) { const a = Math.min(t / f, (o.secs - t) / f, 1); if (t <= o.secs) drawTitle(c, W, H, { ...LS.look, title: o.title, sub: o.sub }, a); }
-  if (z.on && dur > 0) { const s = Math.max(o.on ? Math.min(o.secs, dur / 2) : 0, dur - z.secs); const a = Math.min((t - s) / f, (dur - t) / f + .15, 1); if (t >= s) drawTitle(c, W, H, { ...LS.look, title: z.title, sub: z.sub }, a); }
-  drawLogo(c, W, H, LS.logo, LS.mark); // last, so the logo stays visible over the titles
+function lessonDraw(c, t, dur, W, H, S = LS) {
+  const f = .5, o = S.open, z = S.close;
+  if (o.on) { const a = Math.min(t / f, (o.secs - t) / f, 1); if (t <= o.secs) drawTitle(c, W, H, { ...S.look, title: o.title, sub: o.sub }, a); }
+  if (z.on && dur > 0) { const s = Math.max(o.on ? Math.min(o.secs, dur / 2) : 0, dur - z.secs); const a = Math.min((t - s) / f, (dur - t) / f + .15, 1); if (t >= s) drawTitle(c, W, H, { ...S.look, title: z.title, sub: z.sub }, a); }
+  drawLogo(c, W, H, S.logo, S.mark); // last, so the logo stays visible over the titles
 }
 function lessonUI() {
   const vid = $('lsVid'), wrap = $('lsWrap'), cv = $('lsCv');
@@ -301,6 +459,7 @@ function lessonUI() {
 
   const setVideo = f => {
     if (!isVideo(f)) { say('זה לא נראה כמו קובץ וידאו.'); return; }
+    if (vid.src) URL.revokeObjectURL(vid.src);
     LS.file = f; vid.src = URL.createObjectURL(f); vid.muted = true;
     $('lsEmpty').hidden = true; $('lsInfo').lastChild.textContent = f.name;
     $('lsGo').disabled = true;
@@ -327,17 +486,29 @@ function lessonUI() {
     if (!$('t-lesson').hidden && LS.file) { const c = sizeCanvas(cv, LS.W, LS.H); lessonDraw(c, vid.currentTime || 0, vid.duration || 0, LS.W, LS.H); }
     requestAnimationFrame(loop);
   };
+  LS.music = musicBox('ls', vid);
   loop(); sync();
   exporter({
     go: $('lsGo'), stop: $('lsStop'), prog: $('lsProg'), status: $('lsStatus'),
-    lock: on => { $('lsFileL').classList.toggle('dis', on); $('lsFile').disabled = on; if (on) vid.pause(); },
+    lock: on => { $('lsFileL').classList.toggle('dis', on); $('lsFile').disabled = on; LS.music.lock(on); if (on) vid.pause(); },
     name: () => (LS.file.name.replace(/\.[^.]+$/, '') || 'lesson') + '-edited',
-    build: () => { if (!LS.file) { say('העלו קודם סרטון.'); return null; } sync(); return { file: LS.file, fit: 'fill', size: (w, h) => srcSize(w, h), draw: lessonDraw }; }
+    build: () => {
+      if (!LS.file) { say('העלו קודם סרטון.'); return null; }
+      if (LS.music.loading) { say('המוזיקה עוד נטענת, רגע.'); return null; }
+      sync();
+      // a frozen copy: changing the fields during the export does not change the video
+      const S = { open: { ...LS.open }, close: { ...LS.close }, look: { ...LS.look }, mark: { ...LS.mark }, logo: LS.logo };
+      return {
+        file: LS.file, fit: 'fill', size: (w, h) => srcSize(w, h), music: musicFor(LS.music),
+        draw: (c, t, dur, W, H) => lessonDraw(c, t, dur, W, H, S),
+        fonts: [`900 70px "${S.look.font}"`, '500 40px Heebo', '900 70px Heebo']
+      };
+    }
   });
 }
 
 /* ---------------- tool: video + grid ---------------- */
-const GV = { file: null, src: 'gen', png: null, gridCv: null, W: 1080, H: 1920 };
+const GV = { file: null, src: 'gen', png: null, gridCv: null, W: 1080, H: 1920, music: null };
 function gvGrid() {
   // Renders the grid once at output size.
   const g = GS();
@@ -374,10 +545,13 @@ function gvUI() {
   });
   const setVideo = f => {
     if (!isVideo(f)) { say('זה לא נראה כמו קובץ וידאו.'); return; }
+    if (vid.src) URL.revokeObjectURL(vid.src);
     GV.file = f; vid.src = URL.createObjectURL(f); vid.muted = true; vid.hidden = false; $('gvEmpty').hidden = true; $('gvCtl').hidden = false; redraw();
   };
   // simple controls under the preview (the grid covers the video's own controls)
   $('gvPlay').onclick = () => { if (!GV.file) return; vid.paused ? vid.play().catch(() => { }) : vid.pause(); };
+  $('gvSnd').onclick = () => { vid.muted = !vid.muted; };
+  vid.addEventListener('volumechange', () => { $('gvSnd').textContent = vid.muted ? '🔇 בלי צליל' : '🔊 עם צליל'; });
   vid.addEventListener('play', () => $('gvPlay').textContent = '⏸ עצירה');
   vid.addEventListener('pause', () => $('gvPlay').textContent = '▶ ניגון');
   vid.addEventListener('timeupdate', () => { if (vid.duration) $('gvSeek').value = Math.round(vid.currentTime / vid.duration * 1000); });
@@ -385,16 +559,18 @@ function gvUI() {
   GV.setVideo = setVideo;
   vid.addEventListener('error', () => { if (GV.file) { say('הדפדפן לא מצליח לפתוח את הסרטון הזה. נסו קובץ MP4.'); $('gvGo').disabled = true; } });
   $('gvFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) setVideo(f); e.target.value = ''; });
+  GV.music = musicBox('gv', vid);
   new ResizeObserver(() => !$('t-gv').hidden && redraw()).observe(wrap.parentElement);
   exporter({
     go: $('gvGo'), stop: $('gvStop'), prog: $('gvProg'), status: $('gvStatus'),
-    lock: on => { $('gvFile').disabled = on; if (on) vid.pause(); },
+    lock: on => { $('gvFile').disabled = on; GV.music.lock(on); if (on) vid.pause(); },
     name: () => (GV.file.name.replace(/\.[^.]+$/, '') || 'video') + '-grid',
     build: () => {
       if (!GV.file) { say('העלו קודם סרטון.'); return null; }
       if (GV.src === 'png' && !GV.png) { say('העלו קודם קובץ גריד.'); return null; }
-      gvGrid(); const W = GV.W, H = GV.H;
-      return { file: GV.file, fit: $('gvFit').value, size: () => [W, H], draw: gvDraw };
+      if (GV.music.loading) { say('המוזיקה עוד נטענת, רגע.'); return null; }
+      const grid = gvGrid(), W = GV.W, H = GV.H; // this canvas is not replaced during the export
+      return { file: GV.file, fit: $('gvFit').value, size: () => [W, H], music: musicFor(GV.music), draw: (c, t, dur, w, h) => c.drawImage(grid, 0, 0, w, h) };
     }
   });
 }
@@ -409,6 +585,9 @@ const HERO = {
 function show(tool) {
   if (busy && tool !== window.STUDIO.cur) say('הייצוא ממשיך לרוץ ברקע.');
   window.STUDIO.cur = tool;
+  // a video left playing in a hidden tool would keep making sound
+  if (tool !== 'lesson') $('lsVid').pause();
+  if (tool !== 'gv') $('gvVid').pause();
   ['grid', 'lesson', 'gv', 'music'].forEach(t => { $('t-' + t).hidden = t !== tool; });
   [...$('tools').children].forEach(b => b.setAttribute('aria-selected', b.dataset.t === tool));
   $('heroH').innerHTML = HERO[tool][0]; $('heroP').textContent = HERO[tool][1];

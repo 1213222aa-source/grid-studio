@@ -157,6 +157,7 @@ input[type=range]{width:100%;accent-color:var(--y);min-height:30px}
 .xl{color:var(--y);font-size:13.5px;font-weight:700;text-decoration:none}.xl:hover{text-decoration:underline}
 .vctl{display:flex;align-items:center;gap:10px;width:100%;max-width:520px}
 .vctl input{flex:1}
+.mu{display:grid;gap:12px}
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:28px;padding:5px;border-radius:16px}
 .tools button{height:52px;font-size:15px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px}
 .tools button b{font-size:18px}
@@ -366,6 +367,7 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
         <label>גודל<div class="rng"><input type="range" id="lsSize" min="6" max="40" step="1" value="16"><span id="lsSizeV"></span></div></label>
         <label>שקיפות<div class="rng"><input type="range" id="lsOp" min="20" max="100" step="5" value="90"><span id="lsOpV"></span></div></label>
       </div>
+      <div class="box" id="lsMusic"></div>
       <div class="box"><h2>ייצוא</h2>
         <button class="btn go" type="button" id="lsGo" disabled>ייצוא סרטון מוכן (MP4)</button>
         <div class="prog" id="lsProg" hidden><i></i></div>
@@ -379,7 +381,7 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
     <section class="card stage">
       <h3><span class="n">1</span> תצוגה מקדימה <span class="pill" id="gvInfo"><i></i>1080×1920</span></h3>
       <div class="vstage"><div class="vbox" id="gvWrap"><video id="gvVid" muted playsinline preload="metadata" loop hidden></video><canvas id="gvCv"></canvas><div class="empty" id="gvEmpty">העלו סרטון<br>והגריד יופיע עליו</div></div></div>
-      <div class="vctl" id="gvCtl" hidden><button class="btn sm" type="button" id="gvPlay" aria-label="ניגון">▶ ניגון</button><input type="range" id="gvSeek" min="0" max="1000" value="0" aria-label="מיקום בסרטון"></div>
+      <div class="vctl" id="gvCtl" hidden><button class="btn sm" type="button" id="gvPlay" aria-label="ניגון">▶ ניגון</button><input type="range" id="gvSeek" min="0" max="1000" value="0" aria-label="מיקום בסרטון"><button class="btn sm" type="button" id="gvSnd">🔇 בלי צליל</button></div>
     </section>
     <aside class="card"><div class="panes">
       <div class="box"><h2>הסרטון</h2>
@@ -391,6 +393,7 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
         <div id="gvGenBox" class="row"><span class="small">משתמש בגריד שעיצבתם במחולל, בפורמט שבחרתם שם.</span><button class="btn sm" type="button" id="gvEdit">לעריכת הגריד</button></div>
         <div id="gvPngBox" hidden><label class="file">העלאת גריד PNG שקוף (למשל מקנבה)<input type="file" id="gvPng" accept="image/png,image/webp"></label><p class="small" id="gvPngName">עוד לא נבחר קובץ</p></div>
       </div>
+      <div class="box" id="gvMusic"></div>
       <div class="box"><h2>ייצוא</h2>
         <button class="btn go" type="button" id="gvGo" disabled>ייצוא סרטון עם הגריד (MP4)</button>
         <div class="prog" id="gvProg" hidden><i></i></div>
@@ -423,7 +426,8 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
         <li>לרילס וטיקטוק הכי בטוח להוסיף מוזיקה מתוך הספרייה של האפליקציה עצמה, ממש לפני ההעלאה.</li>
         <li>שיר שהורד מיוטיוב או מספוטיפיי שייך למישהו אחר: הסרטון עלול להיחסם או להיות מושתק.</li>
         <li>כשכתוב שצריך קרדיט, מוסיפים בתיאור הפוסט את שם השיר ואת שם היוצר.</li>
-        <li>לסרטוני שיעור עם דיבור, מוזיקת רקע שקטה ובלי מילים מפריעה הכי פחות.</li>
+        <li>אחרי שהורדתם שיר, מוסיפים אותו לסרטון בכלים "סרטון שיעור" או "סרטון + גריד", בתיבה "מוזיקה לסרטון".</li>
+        <li>לסרטוני שיעור עם דיבור, מוזיקת רקע שקטה ובלי מילים מפריעה הכי פחות. עוצמה של 20%–35% מתאימה בדרך כלל.</li>
       </ul>
     </section>
   </main>
