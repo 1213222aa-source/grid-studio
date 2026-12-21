@@ -390,6 +390,8 @@ function TPL(W,H,B,lib){
   ['מינימל',()=>[S([60*u,60*u,W-120*u,H-120*u],null,{shape:'corners',stroke:'$light',sw:5,name:'פינות'}),S([W/2-30*u,H/2-2*u,60*u,4*u],'$light',{op:.8,name:'כוונת'}),S([W/2-2*u,H/2-30*u,4*u,60*u],'$light',{op:.8,name:'כוונת'}),T(B.title.replace('\n',' '),[W/2-330*u,H-520*u,660*u],{size:40,font:'Heebo',color:'$ink',bg:'$light',radius:8,pad:14,align:'center'}),Lg(W/2-90*u,250*u,180*u)]],
   ['מדבקה',()=>[S([40*u,40*u,W-80*u,H-80*u],null,{radius:40,stroke:'$light',sw:6,name:'מסגרת'}),S([W-470*u,H-930*u,400*u,400*u],'$c1',{shape:'burst',rot:-10,name:'מדבקה'}),T('כאן\nהכותרת',[W-470*u,H-800*u,400*u],{size:66,align:'center',rot:-10,pad:0,name:'טקסט מדבקה'}),Lg(90*u,90*u,200*u),T(B.handle,[90*u,H-190*u,540*u],{size:30,font:'Heebo',color:'$ink',bg:'$light',radius:40,pad:12,align:'center',name:'הנדל'})]],
   ['כרטיס צף',()=>[full('$c1'),hole([90*u,280*u,W-180*u,H-860*u],70),S([90*u,H-560*u,W-180*u,8*u],'$c3',{radius:4,op:.12,name:'צל'}),tag('חדש',[W-300*u,310*u,180*u],'$c3','$on3',{size:36}),T(B.title,[90*u,H-500*u,W-180*u],{size:74,pad:0}),T('כאן הטקסט שלכם',[90*u,H-300*u,W-180*u],{size:36,font:'Heebo',pad:0,name:'טקסט'}),Lg(90*u,120*u,190*u),T(B.handle,[W-590*u,150*u,500*u],{size:28,font:'Heebo',align:'left',pad:0,name:'הנדל'})]],
+  ['רק לוגו',()=>[Lg(W-300*u,90*u,230*u)]],
+  ['לוגו וטקסט',()=>[Lg(W-300*u,90*u,230*u),T(B.title.replace('\n',' '),[60*u,H-560*u,W-120*u],{size:64,align:'center',color:'$light',shadow:true,pad:0})]],
   ['נקי',()=>[Lg(W-280*u,50*u,220*u),sig()]]
   ];
 }
