@@ -314,9 +314,8 @@ const FONTS=[['Secular One',400],['Suez One',400],['Rubik',900],['Heebo',900],['
 const wt=f=>(FONTS.find(x=>x[0]===f)||[0,700])[1];
 const TOK=[['$c1','ראשי'],['$c2','משני'],['$c3','הדגשה'],['$ink','כהה'],['$light','בהיר'],['$on1','ניגודי לראשי']];
 const PAL=[
-  ['צהוב ושחור',{c1:'#f8c23a',c2:'#111111',c3:'#e5322d',ink:'#111111',light:'#ffffff'}],
-  ['שחור וצהוב',{c1:'#111111',c2:'#f8c23a',c3:'#e5322d',ink:'#111111',light:'#ffffff'}],
-  ['צהוב ולבן',{c1:'#f8c23a',c2:'#ffffff',c3:'#111111',ink:'#111111',light:'#ffffff'}],
+  ['לבן וכתב שחור',{c1:'#ffffff',c2:'#ffffff',c3:'#111111',ink:'#111111',light:'#ffffff'}],
+  ['שחור וכתב לבן',{c1:'#111111',c2:'#111111',c3:'#ffffff',ink:'#111111',light:'#ffffff'}],
   ['שחור ואדום',{c1:'#111111',c2:'#2a2a2a',c3:'#e5322d',ink:'#111111',light:'#ffffff'}],
   ['כתום וכחול',{c1:'#f7a71b',c2:'#ffffff',c3:'#1e2a78',ink:'#1e2a78',light:'#ffffff'}],
   ['אפרסק וטורקיז',{c1:'#147a66',c2:'#fbd3a5',c3:'#ffcf5c',ink:'#0f2e28',light:'#ffffff'}],
@@ -328,8 +327,8 @@ const LSTY=[['bar','פס עם הדגשה'],['pill','גלולות'],['line','קו
 const NAMES={shape:'צורה',text:'טקסט',image:'לוגו',hole:'חלון וידאו',lower:'כותרת דובר'};
 const LOGO='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><rect x="6" y="6" width="388" height="188" rx="28" fill="rgba(0,0,0,.45)" stroke="#ffffff" stroke-width="6" stroke-dasharray="22 14"/><text x="200" y="98" font-family="Arial" font-weight="700" font-size="54" fill="#ffffff" text-anchor="middle">הלוגו שלכם</text><text x="200" y="148" font-family="Arial" font-size="28" fill="#ffffff" fill-opacity=".75" text-anchor="middle">מעלים בלשונית הוספה</text></svg>');
 const LIB0=[];
-const KEY='grid-studio-v5', SKEY='grid-studio-saves';
-const BRAND0={...PAL[0][1],font:'Fredoka',handle:'@השם_שלכם',sig:'השם שלכם',title:'כאן הכותרת\nשלכם'};
+const KEY='grid-studio-v6', SKEY='grid-studio-saves';
+const BRAND0={...PAL[0][1],font:'Heebo',handle:'@השם_שלכם',sig:'השם שלכם',title:'כאן הכותרת\nשלכם'};
 let st, sel=null, dl=null, drag=null, guides=[], undo=[], redo=[], lastPush=0, tab='tpl';
 const imgs={};
 const cv=$('cv'), ctx=cv.getContext('2d'), vid=$('vid');
@@ -369,8 +368,8 @@ function TPL(W,H,B,lib){
   const rec=(x,y)=>[S([x,y+8*u,30*u,30*u],'#ff3b30',{shape:'ellipse',name:'נקודת REC'}),T('REC',[x+44*u,y,200*u],{font:'Heebo',size:40,color:'#ffffff',align:'left',pad:0,name:'REC'})];
   const corners=(i=50)=>S([i*u,i*u,W-2*i*u,H-2*i*u],null,{shape:'corners',stroke:'$c1',sw:12,name:'עינית'});
   return [
-  ['עינית מצלמה',()=>[corners(),St(W-430*u,60*u,370*u),T(B.handle,[0,H-150*u,W],{font:'Heebo',size:34,color:'#ffffff',align:'center',shadow:true,pad:0,name:'הנדל'}),sig()]],
-  ['שער',()=>[full('$c2'),hole([70*u,600*u,W-140*u,H-1000*u],48,{stroke:'$c1',sw:8}),St(W/2-370*u,70*u,740*u),Lg(W/2-150*u,H-360*u,300*u,false),T(B.handle,[0,H-170*u,W],{font:'Heebo',size:34,color:'$c1',align:'center',pad:0,name:'הנדל'})]],
+  ['עינית מצלמה',()=>[corners(),St(W-430*u,60*u,370*u),T(B.handle,[W/2-260*u,H-170*u,520*u],{font:'Heebo',size:34,color:'$ink',bg:'$light',align:'center',pad:14,radius:40,name:'הנדל'}),sig()]],
+  ['שער',()=>[full('$c2'),hole([70*u,600*u,W-140*u,H-1000*u],48,{stroke:'$c1',sw:8}),St(W/2-370*u,70*u,740*u),Lg(W/2-150*u,H-360*u,300*u,false),T(B.handle,[0,H-170*u,W],{font:'Heebo',size:34,color:'$on2',align:'center',pad:0,name:'הנדל'})]],
   ['פס תחתון',()=>[S([0,H-376*u,W,16*u],'$c2',{name:'פס דק'}),S([0,H-360*u,W,360*u],'$c1',{name:'פס תחתון'}),T(B.title,[60*u,H-330*u,W-120*u],{size:92}),Lg(W-300*u,50*u,240*u),sig(true)]],
   ['גלים',()=>[S([0,0,W,170*u],'$c2',{shape:'waveBottom',name:'גל עליון'}),S([0,H-340*u,W,340*u],'$c1',{shape:'waveTop',name:'גל תחתון'}),T(B.title,[60*u,H-270*u,W-120*u],{size:80}),Lg(W-280*u,26*u,220*u),sig(true)]],
   ['כותרת עליונה',()=>[S([0,0,W,340*u],'$c1',{name:'פס עליון'}),S([0,340*u,W,16*u],'$c3',{name:'פס דק'}),T(B.title,[300*u,70*u,W-360*u],{size:78}),Lg(50*u,110*u,220*u,true),S([0,H-100*u,W,100*u],'$c1',{name:'פס תחתון'}),T(B.handle,[0,H-80*u,W],{size:34,align:'center',font:'Heebo',name:'הנדל',pad:10})]],
@@ -384,6 +383,13 @@ function TPL(W,H,B,lib){
   ['חדשות',()=>[S([0,H-540*u,W,130*u],'$c2',{name:'פס חדשות'}),S([W-260*u,H-540*u,260*u,130*u],'$c1',{name:'תווית'}),T('עכשיו',[W-260*u,H-512*u,260*u],{size:52,align:'center',pad:0}),T('כאן הכותרת שלכם',[40*u,H-505*u,W-330*u],{size:50,color:'$on2',font:'Heebo',pad:0,name:'כותרת'}),Lg(60*u,60*u,220*u),sig()]],
   ['מרקר',()=>[T(B.title,[60*u,H-640*u,W-120*u],{size:84,bg:'$c1',bgMode:'lines',pad:18,radius:12}),Lg(W-280*u,50*u,220*u),sig()]],
   ['קשת',()=>[full('$c1'),hole([90*u,300*u,W-180*u,H-760*u],0),S([90*u,300*u,W-180*u,H-760*u],null,{shape:'arch',name:'קשת',stroke:'$c2',sw:8}),T(B.title,[60*u,H-430*u,W-120*u],{size:70,align:'center'}),Lg(W/2-120*u,80*u,240*u,true),sig(true)]],
+  ['גלריה',()=>[full('$c1'),hole([64*u,300*u,W-128*u,H-780*u],0),S([84*u,320*u,W-168*u,H-820*u],null,{stroke:'$light',sw:3,name:'קו פנימי'}),T(B.title.replace('\n',' '),[64*u,150*u,W-128*u],{size:58,align:'center',font:'Frank Ruhl Libre',pad:0}),S([W/2-60*u,H-440*u,120*u,4*u],'$on1',{name:'קו מפריד'}),T('כאן הטקסט שלכם',[64*u,H-410*u,W-128*u],{size:36,align:'center',font:'Heebo',pad:0,name:'טקסט'}),Lg(W/2-90*u,H-300*u,180*u),T(B.handle,[0,H-130*u,W],{size:28,align:'center',font:'Heebo',pad:0,name:'הנדל'})]],
+  ['פולרואיד',()=>[full('$c1'),hole([70*u,240*u,W-140*u,H-860*u],6),T(B.title.replace('\n',' '),[70*u,H-590*u,W-140*u],{size:72,align:'center',font:'Amatic SC',pad:0}),T('כאן הטקסט שלכם',[70*u,H-470*u,W-140*u],{size:34,align:'center',font:'Heebo',pad:0,name:'טקסט'}),Lg(70*u,80*u,200*u),T(B.handle,[W-570*u,110*u,500*u],{size:28,align:'left',font:'Heebo',pad:0,name:'הנדל'})]],
+  ['מסגרת כפולה',()=>[full('$c1'),hole([44*u,44*u,W-88*u,H-260*u],44),S([76*u,76*u,W-152*u,H-324*u],null,{radius:28,stroke:'$light',sw:3,name:'קו פנימי'}),tag(B.title.split('\n')[0],[W/2-230*u,120*u,460*u],'$c1','$on1',{size:40}),Lg(60*u,H-190*u,220*u),T(B.handle,[W-560*u,H-150*u,500*u],{size:32,align:'right',font:'Heebo',pad:0,name:'הנדל'})]],
+  ['קולנוע',()=>[S([0,0,W,250*u],'$c1',{name:'פס עליון'}),S([0,H-430*u,W,430*u],'$c1',{name:'פס תחתון'}),S([0,250*u,W,6*u],'$c3',{name:'קו'}),S([0,H-436*u,W,6*u],'$c3',{name:'קו'}),T(B.title.replace('\n',' '),[60*u,H-380*u,W-120*u],{size:64,align:'center',font:'Bellefair',pad:0}),T('כאן הטקסט שלכם',[60*u,H-270*u,W-120*u],{size:32,align:'center',font:'Heebo',pad:0,name:'טקסט'}),Lg(W/2-100*u,70*u,200*u)]],
+  ['מגזין',()=>[full('$c1'),hole([0,0,W,H*.6],0),T(B.title,[60*u,H*.6+70*u,W-120*u],{size:96,font:'Frank Ruhl Libre',pad:0,lh:1}),S([W-260*u,H*.6+40*u,200*u,10*u],'$c3',{name:'קו'}),T('כאן הטקסט שלכם, שתיים-שלוש שורות שמסבירות על מה הסרטון',[60*u,H*.6+330*u,W-120*u],{size:36,font:'Heebo',pad:0,name:'טקסט'}),Lg(60*u,H-180*u,200*u),T(B.handle,[W-560*u,H-140*u,500*u],{size:28,font:'Heebo',pad:0,name:'הנדל'})]],
+  ['חלון עגול',()=>[full('$c1'),hole([90*u,(H-(W-180*u))/2,W-180*u,W-180*u],(W-180*u)/2),S([70*u,(H-(W-140*u))/2,W-140*u,W-140*u],null,{shape:'ellipse',stroke:'$c3',sw:3,name:'טבעת'}),T(B.title,[60*u,200*u,W-120*u],{size:80,align:'center',pad:0}),T('כאן הטקסט שלכם',[60*u,H-560*u,W-120*u],{size:38,align:'center',font:'Heebo',pad:0,name:'טקסט'}),Lg(W/2-110*u,H-330*u,220*u)]],
+  ['קו דק',()=>[S([40*u,40*u,W-80*u,H-80*u],null,{radius:36,stroke:'$light',sw:4,name:'מסגרת דקה'}),tag(B.title.split('\n')[0],[90*u,250*u,460*u],'$light','$ink',{size:38,align:'center'}),Lg(W-300*u,90*u,220*u),T(B.handle,[W/2-260*u,H-170*u,520*u],{font:'Heebo',size:30,color:'$ink',bg:'$light',align:'center',pad:12,radius:40,name:'הנדל'})]],
   ['נקי',()=>[Lg(W-280*u,50*u,220*u),sig()]]
   ];
 }
@@ -551,9 +557,9 @@ const ADDS=[
   ['מדבקת כוכב',()=>S0('burst',.25,.25*dimsR(),{fill:'$c3',rot:-12})],
   ['חלון וידאו',()=>({...base('hole',.1,.25,.8,.4),radius:48,stroke:'$light',sw:6})],
   ['קשת',()=>S0('arch',.6,.5,{fill:null,stroke:'$c3',sw:8})],
-  ['הנדל',()=>T0(st.brand.handle,{size:40,font:'Heebo',align:'center',color:'$light',shadow:true})],
+  ['הנדל',()=>T0(st.brand.handle,{size:40,font:'Heebo',align:'center',color:'$ink',bg:'$light',pad:14,radius:40})],
   ['עינית מצלמה',()=>S0('corners',.9,.9,{x:.05,y:.05,fill:null,stroke:'$c1',sw:12})],
-  ['חתימה',()=>T0(st.brand.sig,{size:28,font:'Heebo',align:'left',color:'$light',x:.04,y:.95,w:.5,pad:0,name:'חתימה'})]
+  ['חתימה',()=>T0(st.brand.sig,{size:28,font:'Heebo',align:'left',color:'$ink',bg:'$light',radius:30,x:.04,y:.95,w:.5,pad:0,name:'חתימה'})]
 ];
 const dimsR=()=>{const [W,H]=dims();return W/H};
 function base(type,x,y,w,h){return{id:uid(),type,name:NAMES[type],x,y,w,h,rot:0,op:1,hidden:false,locked:false}}
