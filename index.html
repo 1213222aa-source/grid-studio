@@ -214,7 +214,7 @@ footer{position:relative;z-index:1;text-align:center;color:#5f5c55;font-size:13p
     </section>
 
     <aside class="card">
-      <div class="ai" id="ai">
+      <div class="ai" id="ai" hidden>
         <div class="aih"><span class="spark">✦</span><b>עוזר AI</b><span class="small">כותבים מה רוצים, והוא בונה או משנה את הגריד לבד</span></div>
         <textarea id="aiq" aria-label="מה לבנות" placeholder="למשל: גריד לסרטון טיפ צילום, פס צהוב למטה עם הכותרת 'ככה מצלמים בטלפון', הלוגו שלי למעלה והשם שלי בפינה"></textarea>
         <div class="chips" id="aichips"></div>
@@ -733,7 +733,7 @@ $('jimp').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f
 
 
 /* ---------- AI ---------- */
-let sampleNS=null;window.claude?.use?.('sample').then(s=>{sampleNS=s},()=>{});
+let sampleNS=null;window.claude?.use?.('sample').then(s=>{sampleNS=s;$('ai').hidden=false},()=>{});
 const CHIPS=['גריד לטיפ צילום עם פס צהוב למטה','כותרת דובר לראיון: שם ותפקיד','מסך מפוצל לפני / אחרי עם הלוגו באמצע','עינית מצלמה עם הכיתוב "פרק 3: תאורה"','תגדיל את הכותרת ותוסיף מדבקה אדומה "חדש!"','תהפוך את הכל לשחור-לבן עם נגיעות צהוב'];
 $('aichips').innerHTML=CHIPS.map(c=>`<button type="button">${esc(c)}</button>`).join('');
 $('aichips').onclick=e=>{const b=e.target.closest('button');if(b){$('aiq').value=b.textContent;$('aiq').focus()}};
@@ -783,7 +783,7 @@ async function aiRun(mode){
   try{
     let text;
     if(sampleNS){const r=await sampleNS(sys+'\n\n'+prompt,{modelTier:'default',cache:false});text=r.text}
-    else{const r=await fetch('api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system:sys,prompt})});let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||'ה-AI לא זמין כאן. נסו באתר עצמו.');text=j.text}
+    else throw new Error('ה-AI זמין רק בגרסה שבתוך Claude.');
     const a=text.indexOf('{'),b=text.lastIndexOf('}');const out=JSON.parse(text.slice(a,b+1));
     const layers=(out.layers||[]).map(o=>fromPx(o,W,H)).filter(Boolean);if(!layers.length)throw new Error('ה-AI לא החזיר עיצוב. נסו לנסח אחרת.');
     push(true);
